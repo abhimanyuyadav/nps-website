@@ -30,6 +30,7 @@ class AdminNavigationTests(unittest.TestCase):
             "open the tools menu": ["media", "ai", "jobs"],
             "उपकरणहरू खोल्नुहोस्।": ["media", "ai", "jobs"],
             "open AI and automation": ["ai", "jobs"],
+            "फारुम खोनुहोस्": ["forms"],
             "open school email": ["settings-contact"],
             "/admin/users?": [],
             "https://example.org/teachers?": [],

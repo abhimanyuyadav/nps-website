@@ -29,7 +29,7 @@ ALIASES = {
     "notices": "Publish notices|notice|notices|announcement|announcements|सूचना|सूचनाहरू",
     "events": "Manage events|events|event|school events|कार्यक्रम|कार्यक्रमहरू",
     "documents": "Manage public downloads|Manage admission documents|downloads and documents|downloads documents|documents|document|downloads|कागजात|कागजातहरू|डाउनलोड",
-    "forms": "form responses|form answers|school forms|forms|form|फारम|फारमहरू|फर्म",
+    "forms": "form responses|form answers|school forms|forms|form|फारम|फारमहरू|फर्म|फारुम",
     "contacts": "contact enquiries|contact inquiries|contacts|contact messages|सम्पर्क सन्देश|सम्पर्क",
     "registrations": "event registrations|event registration|registrations|कार्यक्रम दर्ता|कार्यक्रमको दर्ता",
     "newsletter": "newsletter|subscribers|न्युजलेटर|न्यूजलेटर",
