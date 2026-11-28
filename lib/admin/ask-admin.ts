@@ -1,3 +1,4 @@
+import editors from "@/api/admin-editor-targets.json";
 import { hasAdminAccess, type AdminRole } from "./authorization";
 
 export type MenuPage = { href: string; label: string; roles: readonly AdminRole[] };
@@ -25,12 +26,13 @@ export function destinations(
       key: href === "/admin" ? "dashboard" : href.slice("/admin/".length),
     }));
   if (eligible) allowed.push({ key: "bootstrap", label: "Set up the first admin", href: "/admin/bootstrap" });
-  if (allowed.some((page) => page.key === "pages"))
-    allowed.push({
-      key: "admissions-page",
-      label: "Admissions information on the website",
-      href: "/admin/pages?section=admissions",
-    });
+  const parentPaths = new Set(allowed.map((page) => page.href));
+  for (const editor of editors) {
+    const parent = editor.href.split(/[?#]/, 1)[0];
+    if (parentPaths.has(parent) && (!editor.roles || editor.roles.some((role) => roles.includes(role)))) {
+      allowed.push({ key: editor.key, label: editor.label, href: editor.href });
+    }
+  }
   if (intent.directory) return allowed;
   if (!Array.isArray(intent.keys)) return [];
   return allowed

@@ -1,5 +1,9 @@
 import { AdminCollectionPage } from "@/components/admin/content-manager";
 
-export default function AdminHomeSectionsPage() {
-  return <AdminCollectionPage collection="homeSections" />;
+export default async function AdminHomeSectionsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ section?: string }>;
+}) {
+  return <AdminCollectionPage section={(await searchParams).section} collection="homeSections" />;
 }

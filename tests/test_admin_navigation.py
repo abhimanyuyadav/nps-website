@@ -1,7 +1,7 @@
 import unittest
 from pathlib import Path
 
-from api.admin_navigation import ALIASES, classify
+from api.admin_navigation import ALIASES, EDITOR_PATHS, classify
 
 
 class AdminNavigationTests(unittest.TestCase):
@@ -11,7 +11,7 @@ class AdminNavigationTests(unittest.TestCase):
         self.assertIn("admissions/[id]", paths)
         paths.remove("admissions/[id]")
         paths.remove(".")
-        self.assertEqual(paths | {"dashboard", "admissions-page"}, set(ALIASES))
+        self.assertEqual(paths | {"dashboard"} | set(EDITOR_PATHS.values()), set(ALIASES))
         for key, aliases in ALIASES.items():
             names = aliases.split("|")
             for name in [names[0], next(n for n in names if not n.isascii())]:
@@ -21,8 +21,12 @@ class AdminNavigationTests(unittest.TestCase):
     def test_intents(self):
         for command, result in [
             ("open department, I want to change something", ["departments"]),
-            ("विभागको फोटो बदल्नुहोस्", ["departments"]),
+            ("विभागको फोटो बदल्नुहोस्", ["department-photo"]),
             ("शिक्षकको फोन नम्बर", ["teachers"]),
+            ("open campus life", ["campus-life"]),
+            ("open school life", ["campus-life"]),
+            ("edit homepage hero image", ["home-cards-hero"]),
+            ("open the editor", ["website"]),
             ("open event registrations", ["registrations"]),
             ("change admissions", ["admissions", "admissions-page"]),
             ("open admission applications", ["admissions"]),
@@ -30,6 +34,9 @@ class AdminNavigationTests(unittest.TestCase):
             ("/admin/workflow-token", []),
         ]:
             self.assertEqual(classify(command)["keys"], result)
+        self.assertTrue(classify("open all")["directory"])
+        for path, key in EDITOR_PATHS.items():
+            self.assertEqual(classify(path)["keys"], [key])
         self.assertTrue(classify("सबै पृष्ठहरू देखाउनुहोस्")["directory"])
         identifier = "abc123" * 5
         intent = classify("/admin/admissions/" + identifier + "?archive=1")

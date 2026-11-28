@@ -4,7 +4,7 @@ import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { useClerk, useUser } from "@clerk/nextjs";
 import { LoaderCircle, Save, ShieldAlert } from "lucide-react";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { ADMIN_ACCESS_ROLES } from "@/lib/admin/authorization";
 import { api } from "@/convex/_generated/api";
 import { AdminFeatureGate } from "./admin-gate";
@@ -93,6 +93,7 @@ function AdminSignInSecurity() {
   return (
     <div className="mt-6">
       <SettingsSection
+        id="security"
         title="Your sign-in security"
         description="Each administrator sets up their own authenticator app. Open your account settings and choose Security."
       >
@@ -144,6 +145,7 @@ function SecurityInbox() {
   return (
     <form onSubmit={submit} className="mt-6">
       <SettingsSection
+        id="alerts"
         title="Security alerts"
         description="Choose the private school inbox for security alerts. After saving, the site owner connects it in Vercel and checks that a test email arrives."
       >
@@ -206,6 +208,7 @@ function SettingsEditor({ settings }: { settings: Record<string, unknown> | null
     <form onSubmit={save} className="space-y-6">
       {feedback && <Feedback kind={feedback.kind}>{feedback.text}</Feedback>}
       <SettingsSection
+        id="details"
         title="School details"
         description="Set the school name, description, and academic year used on the website."
       >
@@ -238,6 +241,7 @@ function SettingsEditor({ settings }: { settings: Record<string, unknown> | null
         <BrandMediaFields form={form} set={set} />
       </SettingsSection>
       <SettingsSection
+        id="contact"
         title="Contact information"
         description="Use the school’s official contact details. You can leave phone and email blank."
       >
@@ -260,6 +264,7 @@ function SettingsEditor({ settings }: { settings: Record<string, unknown> | null
         <Field label="Map link" value={form.mapUrl} set={(value) => set("mapUrl", value)} type="url" />
       </SettingsSection>
       <SettingsSection
+        id="social"
         title="Social media links"
         description="Add only official accounts that school staff check regularly."
       >
@@ -270,6 +275,7 @@ function SettingsEditor({ settings }: { settings: Record<string, unknown> | null
         <Field label="X / Twitter" value={form.x} set={(value) => set("x", value)} type="url" />
       </SettingsSection>
       <SettingsSection
+        id="seo"
         title="Search and sharing"
         description="Pages use these details in search results unless they have their own."
       >
@@ -297,6 +303,7 @@ function SettingsEditor({ settings }: { settings: Record<string, unknown> | null
         />
       </SettingsSection>
       <SettingsSection
+        id="features"
         title="Website features"
         description="These settings affect what visitors can see and do."
       >
@@ -429,16 +436,24 @@ function MediaField({
 }
 
 function SettingsSection({
+  id,
   title,
   description,
   children,
 }: {
+  id: string;
   title: string;
   description: string;
   children: React.ReactNode;
 }) {
+  useEffect(() => {
+    if (window.location.hash === "#" + id) document.getElementById(id)?.scrollIntoView();
+  }, [id]);
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+    <section
+      id={id}
+      className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+    >
       <div className="border-b border-slate-100 pb-4">
         <h2 className="text-lg font-black">{title}</h2>
         <p className="mt-1 text-sm leading-6 text-slate-500">{description}</p>

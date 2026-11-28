@@ -1,4 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "nextjs"
+  "framework": "nextjs",
+  "functions": {
+    "api/admin_navigation.py": {
+      "includeFiles": "api/admin-editor-targets.json"
+    }
+  }
 }

@@ -2,33 +2,34 @@
 import json
 import re
 import unicodedata
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler
 
 # Keys identify pages in the staff menu. Longer phrases resolve common editing tasks.
 ALIASES = {
     "dashboard": "dashboard|admin home|ड्यासबोर्ड|मुख्य पृष्ठ",
-    "website": "edit website|website editor|वेबसाइट सम्पादन|वेबसाइट",
-    "home-sections": "homepage sections|home sections|मुखपृष्ठका खण्डहरू|मुखपृष्ठ खण्ड",
-    "home-cards": "homepage highlights|home cards|home highlights|मुखपृष्ठका कार्डहरू|मुखपृष्ठ कार्ड",
+    "website": "edit website|website editor|open the editor|open editor|सम्पादक खोल्नुहोस्|वेबसाइट सम्पादन|वेबसाइट",
+    "home-sections": "Edit homepage words and images|homepage sections|home sections|मुखपृष्ठका खण्डहरू|मुखपृष्ठ खण्ड",
+    "home-cards": "Edit homepage slides and cards|homepage highlights|home cards|home highlights|मुखपृष्ठका कार्डहरू|मुखपृष्ठ कार्ड",
     "pages": "website pages|page editor|वेबसाइटका पृष्ठहरू|वेबसाइट पृष्ठ",
-    "navigation": "navigation menus|navigation|menu|menus|मेनु|मेनुहरू",
-    "leadership": "leadership|school leaders|नेतृत्व|विद्यालय नेतृत्व",
-    "testimonials": "testimonials|testimonial|प्रतिक्रिया|प्रशंसापत्र",
-    "programs": "programmes|programs|academic program|academic programmes|शैक्षिक कार्यक्रम",
-    "departments": "department|departments|department photo|department background|विभाग|विभागहरू|विभागको फोटो|डिपार्टमेन्ट|डिपार्टमेंट",
-    "teachers": "teachers|teacher|teacher phone|staff directory|शिक्षक|शिक्षकहरू|शिक्षकको फोन|शिक्षकको नम्बर",
-    "facilities": "facilities|facility|सुविधा|सुविधाहरू",
-    "gallery": "gallery|photo gallery|ग्यालरी|फोटो ग्यालरी",
-    "media": "media library|media|मिडिया|मिडिया लाइब्रेरी",
+    "navigation": "Edit footer menu|main menu|navigation menus|footer menu|main menu|navigation menus|navigation|menu|menus|मेनु|मेनुहरू",
+    "leadership": "Manage leadership profiles|leadership|school leaders|नेतृत्व|विद्यालय नेतृत्व",
+    "testimonials": "Edit comments from the school community|testimonials|testimonial|प्रतिक्रिया|प्रशंसापत्र",
+    "programs": "Manage programmes|programmes|programs|academic program|academic programmes|शैक्षिक कार्यक्रम",
+    "departments": "Manage departments|department|departments|विभाग|विभागहरू|डिपार्टमेन्ट|डिपार्टमेंट",
+    "teachers": "Manage teacher profiles|teachers|teacher|teacher photo|teacher phone|staff directory|शिक्षक|शिक्षकहरू|शिक्षकको फोन|शिक्षकको नम्बर",
+    "facilities": "Manage facilities|facilities|facility|सुविधा|सुविधाहरू",
+    "gallery": "Manage gallery albums|gallery albums|gallery photos|gallery|photo gallery|ग्यालरी|फोटो ग्यालरी",
+    "media": "Manage images and files|media library|media|मिडिया|मिडिया लाइब्रेरी",
     "admissions": "admissions|admission|admission applications|application|applications|भर्ना|भर्ना आवेदन",
     "admissions-page": "admissions|admission|admissions page|admission information|भर्ना|भर्ना जानकारी",
-    "faqs": "faqs|faq|admissions faqs|admission questions|भर्ना प्रश्नोत्तर|बारम्बार सोधिने प्रश्न",
-    "news": "news|समाचार",
-    "articles": "student articles|student article|article|articles|लेख|विद्यार्थी लेख",
-    "notices": "notice|notices|announcement|announcements|सूचना|सूचनाहरू",
-    "events": "events|event|school events|कार्यक्रम|कार्यक्रमहरू",
-    "documents": "downloads and documents|downloads documents|documents|document|downloads|कागजात|कागजातहरू|डाउनलोड",
-    "forms": "school forms|forms|form|फारम|फारमहरू|फर्म",
+    "faqs": "Manage admissions questions|faqs|faq|admissions faqs|admission questions|भर्ना प्रश्नोत्तर|बारम्बार सोधिने प्रश्न",
+    "news": "Publish news|news|समाचार",
+    "articles": "article cover|student articles|student article|article|articles|लेख|विद्यार्थी लेख",
+    "notices": "Publish notices|notice|notices|announcement|announcements|सूचना|सूचनाहरू",
+    "events": "Manage events|events|event|school events|कार्यक्रम|कार्यक्रमहरू",
+    "documents": "Manage public downloads|Manage admission documents|downloads and documents|downloads documents|documents|document|downloads|कागजात|कागजातहरू|डाउनलोड",
+    "forms": "form responses|form answers|school forms|forms|form|फारम|फारमहरू|फर्म",
     "contacts": "contact enquiries|contact inquiries|contacts|contact messages|सम्पर्क सन्देश|सम्पर्क",
     "registrations": "event registrations|event registration|registrations|कार्यक्रम दर्ता|कार्यक्रमको दर्ता",
     "newsletter": "newsletter|subscribers|न्युजलेटर|न्यूजलेटर",
@@ -36,10 +37,25 @@ ALIASES = {
     "jobs": "background jobs|failed job|failed jobs|jobs|पृष्ठभूमिका कामहरू|असफल काम",
     "users": "users roles|users and roles|user roles|users|staff access|प्रयोगकर्ता|कर्मचारी अनुमति",
     "audit": "activity history|audit log|audit|activity log|अडिट लग|गतिविधि विवरण",
-    "settings": "site settings|settings|सेटिङ|सेटिङहरू",
+    "settings": "Edit school and site settings|site settings|settings|सेटिङ|सेटिङहरू",
     "bootstrap": "initial setup|first admin setup|bootstrap|प्रारम्भिक सेटअप",
 }
-DIRECTORY = ("list all pages", "list all admin pages", "show all my pages", "list pages", "all pages", "show directory", "सबै पृष्ठ", "सबै पृष्ठहरू")
+with Path(__file__).with_name("admin-editor-targets.json").open(encoding="utf-8") as source:
+    EDITORS = json.load(source)
+EDITOR_PATHS = {row["href"]: row["key"] for row in EDITORS}
+for row in EDITORS:
+    ALIASES[row["key"]] = "|".join([row["label"], *row["aliases"]])
+GROUPS = {
+    "updates": ["news", "articles", "notices", "events", "documents"],
+    "communications": ["forms", "contacts", "registrations", "newsletter"],
+    "home site": ["home-sections", "home-cards", "pages", "navigation"],
+    "start": ["dashboard", "website", "facilities"],
+    "publish": ["news", "articles", "notices", "events", "documents"],
+    "requests": ["admissions", "forms", "contacts", "registrations", "newsletter"],
+    "tools": ["media", "ai", "jobs"],
+    "administration": ["navigation", "users", "audit", "settings"],
+}
+DIRECTORY = ( "all editors", "all submenus", "सबै खोल्नुहोस्", "list all pages", "list all admin pages", "show all my pages", "list pages", "all pages", "show directory", "सबै पृष्ठ", "सबै पृष्ठहरू")
 DETAIL = re.compile(r"(?:/admin/admissions/|(?:application|आवेदन)\s+(?:id\s+)?)([a-z0-9]{20,64})(?:\?archive=1)?$", re.I)
 
 
@@ -50,6 +66,8 @@ def words(text):
 
 def classify(message):
     value = message.strip()
+    if value in EDITOR_PATHS:
+        return {"keys": [EDITOR_PATHS[value]]}
     # A pasted destination must be a complete, local admin path.
     if any(c in value for c in "/:\\?#"):
         if not re.fullmatch(r"/admin(?:/[a-z0-9-]+){0,2}(?:\?archive=1)?", value):
@@ -63,13 +81,18 @@ def classify(message):
         key = "dashboard" if path == "/admin" else path.removeprefix("/admin/")
         if key == "announcements":
             key = "notices"
-        return {"keys": [key] if key in ALIASES and key != "admissions-page" else [], "archive": bool(query)}
+        return {"keys": [key] if key in ALIASES and key not in EDITOR_PATHS.values() else [], "archive": bool(query)}
     query = " " + words(value) + " "
-    if any(" " + w + " " in query for w in DIRECTORY):
+    if query.strip() == "open all" or any(" " + w + " " in query for w in DIRECTORY):
         return {"directory": True}
+    if query.strip() in {"i want to edit", "edit", "editor"}:
+        return {"keys": ["website"]}
+    group = query.strip().removeprefix("open ").removesuffix(" menu")
+    if group in GROUPS:
+        return {"keys": GROUPS[group]}
     matches = {}
     for key, aliases in ALIASES.items():
-        lengths = [len(a.split()) for a in aliases.split("|") if " " + a + " " in query]
+        lengths = [len(a.split()) for a in aliases.split("|") if " " + words(a) + " " in query]
         if lengths:
             matches[key] = max(lengths)
     best = max(matches.values(), default=0)

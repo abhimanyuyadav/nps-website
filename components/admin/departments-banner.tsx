@@ -104,7 +104,10 @@ function BannerEditor({ section }: { section: "departments" | "campus-life" }) {
   }
 
   return (
-    <section className="mb-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
+    <section
+      id={schoolLife ? "school-life-photo" : "department-photo"}
+      className="mb-6 scroll-mt-24 space-y-4 rounded-2xl border border-slate-200 bg-white p-5"
+    >
       <h2 className="text-lg font-black">
         {schoolLife ? "School life photo" : "Photo at the top of the Departments page"}
       </h2>

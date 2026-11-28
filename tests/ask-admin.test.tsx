@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import editors from "@/api/admin-editor-targets.json";
+import { websiteEditorSections } from "@/components/admin/website-editor";
 import { AskAdmin } from "@/components/admin/ask-admin";
 import { destinations, type MenuPage } from "@/lib/admin/ask-admin";
 
@@ -63,4 +65,20 @@ describe("Ask Admin", () => {
       [],
     );
   });
+});
+
+it("lists every website editor and grants submenus only through the allowed parent and role", () => {
+  const links = websiteEditorSections.flatMap((section) => section.destinations);
+  const parentMenu: MenuPage[] = [
+    ...new Set([...links, ...editors].map((link) => link.href.split(/[?#]/)[0])),
+  ].map((href) => ({ href, label: href, roles: ["admin", "editor"] }));
+  const directory = destinations(parentMenu, ["admin"], false, { directory: true });
+  for (const { href } of [...links, ...editors])
+    expect(directory.some((page) => page.href === href)).toBe(true);
+  for (const { key, roles } of editors) {
+    expect(destinations([], ["admin"], false, { keys: [key] })).toEqual([]);
+    expect(destinations(parentMenu, ["editor"], false, { keys: [key] })).toHaveLength(
+      !roles || roles.includes("editor") ? 1 : 0,
+    );
+  }
 });

@@ -1,0 +1,384 @@
+[
+  {
+    "key": "campus-life",
+    "href": "/admin/pages?section=campus-life",
+    "label": "School life photo and activities",
+    "aliases": [
+      "campus life",
+      "school life",
+      "activities page",
+      "विद्यालय जीवन",
+      "स्कुल लाइफ",
+      "क्याम्पस लाइफ"
+    ]
+  },
+  {
+    "key": "campus-life-photo",
+    "href": "/admin/pages?section=campus-life#school-life-photo",
+    "label": "School life photo",
+    "roles": [
+      "admin",
+      "publisher"
+    ],
+    "aliases": [
+      "campus life photo",
+      "school life hero image",
+      "hero image",
+      "विद्यालय जीवनको फोटो"
+    ]
+  },
+  {
+    "key": "about-page",
+    "href": "/admin/pages?section=about",
+    "label": "About page",
+    "aliases": [
+      "about",
+      "about sections",
+      "history page",
+      "school history",
+      "परिचय",
+      "इतिहास",
+      "Edit About sections"
+    ]
+  },
+  {
+    "key": "academics-page",
+    "href": "/admin/pages?section=academics",
+    "label": "Academics introduction and curriculum",
+    "aliases": [
+      "academics",
+      "curriculum",
+      "academic introduction",
+      "पाठ्यक्रम",
+      "Edit Academics introduction and curriculum"
+    ]
+  },
+  {
+    "key": "admissions-page",
+    "href": "/admin/pages?section=admissions",
+    "label": "Admissions information on the website",
+    "aliases": [
+      "admissions",
+      "admission",
+      "admissions page",
+      "admission information",
+      "भर्ना",
+      "भर्ना जानकारी",
+      "Edit admissions pages"
+    ]
+  },
+  {
+    "key": "department-photo",
+    "href": "/admin/departments#department-photo",
+    "label": "Departments photo",
+    "aliases": [
+      "department photo",
+      "department background",
+      "departments hero image",
+      "hero image",
+      "विभागको फोटो"
+    ],
+    "roles": [
+      "admin",
+      "publisher"
+    ]
+  },
+  {
+    "key": "home-cards-hero",
+    "href": "/admin/home-cards?section=hero",
+    "label": "Homepage hero images",
+    "aliases": [
+      "homepage hero image",
+      "home page hero image",
+      "home hero image",
+      "homepage slides",
+      "homepage slide",
+      "hero image",
+      "hero photo",
+      "homepage banner",
+      "मुखपृष्ठको फोटो",
+      "होमपेज हिरो इमेज"
+    ]
+  },
+  {
+    "key": "home-cards-eca",
+    "href": "/admin/home-cards?section=eca",
+    "label": "Homepage activity cards",
+    "aliases": [
+      "activity cards",
+      "activity card",
+      "गतिविधि कार्ड"
+    ]
+  },
+  {
+    "key": "home-cards-about",
+    "href": "/admin/home-cards?section=about",
+    "label": "School value cards",
+    "aliases": [
+      "school values",
+      "विद्यालयका मूल्यहरू"
+    ]
+  },
+  {
+    "key": "home-sections-hero",
+    "href": "/admin/home-sections?section=hero",
+    "label": "Homepage headline",
+    "aliases": [
+      "hero text",
+      "मुखपृष्ठ शीर्षक"
+    ]
+  },
+  {
+    "key": "home-sections-about",
+    "href": "/admin/home-sections?section=about",
+    "label": "Homepage introduction",
+    "aliases": [
+      "homepage about section",
+      "मुखपृष्ठ परिचय"
+    ]
+  },
+  {
+    "key": "home-sections-management",
+    "href": "/admin/home-sections?section=management",
+    "label": "Management message",
+    "aliases": [
+      "principal message",
+      "प्रधानाध्यापकको सन्देश"
+    ]
+  },
+  {
+    "key": "home-sections-news",
+    "href": "/admin/home-sections?section=news",
+    "label": "Homepage news section",
+    "aliases": [
+      "homepage news",
+      "homepage updates",
+      "मुखपृष्ठ समाचार"
+    ]
+  },
+  {
+    "key": "home-sections-eca",
+    "href": "/admin/home-sections?section=eca",
+    "label": "Homepage activities section",
+    "aliases": [
+      "homepage activities",
+      "eca section",
+      "अतिरिक्त क्रियाकलाप"
+    ]
+  },
+  {
+    "key": "home-sections-gallery",
+    "href": "/admin/home-sections?section=gallery",
+    "label": "Homepage gallery section",
+    "aliases": [
+      "homepage gallery",
+      "मुखपृष्ठ ग्यालरी"
+    ]
+  },
+  {
+    "key": "home-sections-alumni",
+    "href": "/admin/home-sections?section=alumni",
+    "label": "Homepage alumni section",
+    "aliases": [
+      "homepage alumni",
+      "alumni section",
+      "पूर्व विद्यार्थी"
+    ]
+  },
+  {
+    "key": "facilities-classroom",
+    "href": "/admin/facilities?section=classroom",
+    "label": "Classrooms",
+    "aliases": [
+      "कक्षाकोठा"
+    ]
+  },
+  {
+    "key": "facilities-science",
+    "href": "/admin/facilities?section=science",
+    "label": "Science lab",
+    "aliases": [
+      "विज्ञान प्रयोगशाला"
+    ]
+  },
+  {
+    "key": "facilities-computer",
+    "href": "/admin/facilities?section=computer",
+    "label": "Computer lab",
+    "aliases": [
+      "कम्प्युटर प्रयोगशाला"
+    ]
+  },
+  {
+    "key": "facilities-library",
+    "href": "/admin/facilities?section=library",
+    "label": "Library",
+    "aliases": [
+      "पुस्तकालय"
+    ]
+  },
+  {
+    "key": "facilities-sports",
+    "href": "/admin/facilities?section=sports",
+    "label": "Outdoor sports",
+    "aliases": [
+      "बाहिरी खेल"
+    ]
+  },
+  {
+    "key": "facilities-indoor-sports",
+    "href": "/admin/facilities?section=indoor-sports",
+    "label": "Indoor sports",
+    "aliases": [
+      "भित्री खेल"
+    ]
+  },
+  {
+    "key": "facilities-hostel",
+    "href": "/admin/facilities?section=hostel",
+    "label": "Hostel",
+    "aliases": [
+      "छात्रावास"
+    ]
+  },
+  {
+    "key": "facilities-dining",
+    "href": "/admin/facilities?section=dining",
+    "label": "Canteen",
+    "aliases": [
+      "dining",
+      "चमेनागृह"
+    ]
+  },
+  {
+    "key": "facilities-medical",
+    "href": "/admin/facilities?section=medical",
+    "label": "First aid",
+    "aliases": [
+      "medical facilities",
+      "प्राथमिक उपचार"
+    ]
+  },
+  {
+    "key": "facilities-transport",
+    "href": "/admin/facilities?section=transport",
+    "label": "School transport",
+    "aliases": [
+      "transport",
+      "school bus",
+      "यातायात"
+    ]
+  },
+  {
+    "key": "facilities-auditorium",
+    "href": "/admin/facilities?section=auditorium",
+    "label": "Auditorium",
+    "aliases": [
+      "सभागृह"
+    ]
+  },
+  {
+    "key": "facilities-grounds",
+    "href": "/admin/facilities?section=grounds",
+    "label": "School grounds",
+    "aliases": [
+      "खेल मैदान"
+    ]
+  },
+  {
+    "key": "notices-urgent",
+    "href": "/admin/notices?section=urgent",
+    "label": "Urgent notices",
+    "aliases": [
+      "जरुरी सूचना"
+    ]
+  },
+  {
+    "key": "notices-important",
+    "href": "/admin/notices?section=important",
+    "label": "Important notices",
+    "aliases": [
+      "महत्त्वपूर्ण सूचना"
+    ]
+  },
+  {
+    "key": "notices-normal",
+    "href": "/admin/notices?section=normal",
+    "label": "Normal notices",
+    "aliases": [
+      "सामान्य सूचना"
+    ]
+  },
+  {
+    "key": "settings-security",
+    "href": "/admin/settings#security",
+    "label": "Your sign-in security",
+    "aliases": [
+      "two step verification",
+      "two factor",
+      "staff sign in security",
+      "दुई चरण प्रमाणीकरण"
+    ]
+  },
+  {
+    "key": "settings-alerts",
+    "href": "/admin/settings#alerts",
+    "label": "Security alerts",
+    "aliases": [
+      "security alert",
+      "alert email",
+      "सुरक्षा सूचना"
+    ]
+  },
+  {
+    "key": "settings-details",
+    "href": "/admin/settings#details",
+    "label": "School details",
+    "aliases": [
+      "school name",
+      "school logo",
+      "विद्यालयको नाम"
+    ]
+  },
+  {
+    "key": "settings-contact",
+    "href": "/admin/settings#contact",
+    "label": "Contact information",
+    "aliases": [
+      "office hours",
+      "phone number",
+      "public email",
+      "सम्पर्क विवरण"
+    ]
+  },
+  {
+    "key": "settings-social",
+    "href": "/admin/settings#social",
+    "label": "Social media links",
+    "aliases": [
+      "social media",
+      "facebook",
+      "instagram",
+      "सामाजिक सञ्जाल"
+    ]
+  },
+  {
+    "key": "settings-seo",
+    "href": "/admin/settings#seo",
+    "label": "Search and sharing",
+    "aliases": [
+      "seo",
+      "search settings",
+      "खोज सेटिङ"
+    ]
+  },
+  {
+    "key": "settings-features",
+    "href": "/admin/settings#features",
+    "label": "Website features",
+    "aliases": [
+      "feature settings",
+      "वेबसाइट सुविधा"
+    ]
+  }
+]

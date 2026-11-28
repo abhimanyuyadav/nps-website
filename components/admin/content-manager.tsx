@@ -227,6 +227,7 @@ export type CollectionDefinition = {
   eyebrow: string;
   description: string;
   fields: readonly EditorField[];
+  subtype?: { field: string; value: string };
 };
 
 const collections: Record<
@@ -807,13 +808,32 @@ export function getCollectionDefinition(collection: CollectionKey): CollectionDe
 export function AdminCollectionPage({
   collection,
   children,
+  section,
   initialSearch = "",
 }: {
   collection: CollectionKey;
   children?: ReactNode;
+  section?: string;
   initialSearch?: string;
 }) {
   const definition = getCollectionDefinition(collection);
+  const subtypeFields: Partial<Record<CollectionKey, string>> = {
+    homeHighlights: "section",
+    homeSections: "slug",
+    facilities: "iconKey",
+    notices: "priority",
+  };
+  const field = definition.fields.find((f) => f.key === subtypeFields[collection]);
+  const option = field?.options?.find((o) => o.value === section);
+  if (field && option) {
+    definition.title =
+      collection === "homeHighlights" && section === "hero" ? "Homepage hero images" : option.label;
+    definition.description = "Choose an item to edit, or add a new one in this section.";
+    definition.subtype = { field: field.key, value: option.value };
+    definition.fields = definition.fields.map((f) =>
+      f.key === field.key ? { ...f, defaultValue: option.value, options: [option] } : f,
+    );
+  }
   return (
     <>
       <PageHeading
@@ -837,7 +857,7 @@ export function AdminCollectionScreen({
   return (
     <AdminFeatureGate requiredRoles={ADMIN_ACCESS_ROLES.content}>
       <CollectionManager
-        key={`${definition.type}:${initialSearch}`}
+        key={`${definition.type}:${definition.subtype?.value ?? ""}:${initialSearch}`}
         definition={definition}
         initialSearch={initialSearch}
       />
@@ -882,15 +902,17 @@ function CollectionManager({
 
   const items = useMemo(() => {
     const term = search.trim().toLowerCase();
-    if (!term) return results;
-    return results.filter((item) =>
+    const subtype = definition.subtype;
+    const scoped = subtype ? results.filter((item) => item[subtype.field] === subtype.value) : results;
+    if (!term) return scoped;
+    return scoped.filter((item) =>
       [item.title, item.name, item.question, item.category, item.slug].some((value) =>
         String(value ?? "")
           .toLowerCase()
           .includes(term),
       ),
     );
-  }, [results, search]);
+  }, [results, search, definition.subtype]);
 
   function defaultValues() {
     return Object.fromEntries(
