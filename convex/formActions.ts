@@ -4,7 +4,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { action } from "./_generated/server";
-import { schoolContentClient } from "./lib/schoolContent";
+import { eventContentClient, schoolContentClient } from "./lib/schoolContent";
 import { api, internal } from "./_generated/api";
 import { isConfiguredSecret } from "./lib/secrets";
 import { guardianValidator, publicRequestFields, studentValidator } from "./lib/validators";
@@ -284,7 +284,7 @@ export const registerEvent = action({
     });
     authorize(args.signature, args.requestTimestamp, canonical);
     const { signature: _signature, requestTimestamp: _requestTimestamp, ...input } = args;
-    const client = schoolContentClient();
+    const client = eventContentClient();
     let eventId = input.eventId as Id<"events">;
     if (client) {
       let event = args.eventSlug

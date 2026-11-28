@@ -14,6 +14,7 @@ export const record = mutation({
       v.literal("eventRegistrations"),
       v.literal("newsletterSubscribers"),
       v.literal("aiConversations"),
+      v.literal("jobs"),
     ),
     operation: v.union(v.literal("view"), v.literal("export")),
     ids: v.array(v.string()),

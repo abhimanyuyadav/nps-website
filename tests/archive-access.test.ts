@@ -125,3 +125,33 @@ it("uses the upgraded archive's logged read and export without a fallback to old
   expect(mocks.audit).toHaveBeenCalledTimes(2);
   expect(mocks.read).not.toHaveBeenCalled();
 });
+
+it("checks the conversation of each archived message before release", async () => {
+  const spec = { operation: "read", source: "admin:getAiConversation", params: { conversationId: recordId } };
+  const valid = { conversation: { _id: recordId }, messages: [{ conversationId: recordId }] };
+  mocks.read
+    .mockResolvedValueOnce({ ...valid, messages: [{ conversationId: "other" }] })
+    .mockResolvedValueOnce(valid);
+  expect((await POST(request(spec))).status).toBe(409);
+  expect(mocks.audit).not.toHaveBeenCalled();
+  expect(await (await POST(request(spec))).json()).toEqual(valid);
+});
+it("requires a current administrator and attributes filtered job views to jobs", async () => {
+  const spec = {
+    operation: "read",
+    source: "admin:listJobs",
+    params: { type: "admissions", paginationOpts: { cursor: null, numItems: 10 } },
+  };
+  mocks.primary.mockResolvedValueOnce({ clerkUserId: "staff", roles: ["admissions"], status: "active" });
+  expect((await POST(request(spec))).status).toBe(403);
+  expect(mocks.read).not.toHaveBeenCalled();
+  mocks.read.mockResolvedValueOnce({
+    page: [{ _id: recordId, payload: { recipient: "private@example.test" } }],
+    isDone: true,
+    continueCursor: "",
+  });
+  const response = await POST(request(spec));
+  expect(response.status).toBe(200);
+  expect((await response.json()).page).toEqual([{ _id: recordId }]);
+  expect(mocks.audit.mock.calls[0][1]).toMatchObject({ kind: "jobs", ids: [recordId] });
+});

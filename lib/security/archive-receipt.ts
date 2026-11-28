@@ -4,6 +4,7 @@ export const archiveRecordTypes = [
   "eventRegistrations",
   "newsletterSubscribers",
   "aiConversations",
+  "jobs",
 ] as const;
 export type ArchiveRecordType = (typeof archiveRecordTypes)[number];
 export type ArchiveReceipt = {

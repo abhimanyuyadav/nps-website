@@ -867,3 +867,23 @@ describe("editor publication boundaries", () => {
     await expect(editor.mutation(api.admin.upsertContent, { payload: save("draft") })).rejects.toThrow(/publisher/i);
   });
 });
+
+it("returns only job display fields and records the administrator who viewed them", async () => {
+  const t = convexTest(schema, modules);
+  const actorId = await insertUser(t, "fixture-owner", ["admin"]);
+  await insertUser(t, "fixture-editor", ["editor"]);
+  const now = Date.now();
+  const jobId = await t.run(ctx => ctx.db.insert("jobs", {
+    type: "ai_response", status: "succeeded", attempts: 1, maxAttempts: 3, runAt: now,
+    idempotencyKey: "private-job-key", payload: { recipient: "synthetic@example.test" }, createdAt: now, updatedAt: now,
+  }));
+  const request = { source: "admin:listJobs", params: { type: "ai_response", paginationOpts: { cursor: null, numItems: 10 } } };
+  await expect(t.withIdentity({ subject: "fixture-editor" }).mutation(api.recordAccess.read, request)).rejects.toThrow();
+  const admin = t.withIdentity({ subject: "fixture-owner" });
+  const result = await admin.mutation(api.recordAccess.read, request);
+  expect(result.page[0]).toMatchObject({ _id: jobId, status: "succeeded" });
+  expect(result.page[0]).not.toHaveProperty("payload");
+  expect(result.page[0]).not.toHaveProperty("idempotencyKey");
+  const history = await admin.query(api.admin.listAuditLogs, { actorId, entityType: "jobs", paginationOpts: { cursor: null, numItems: 10 } });
+  expect(history.page).toContainEqual(expect.objectContaining({ actorId, entityId: jobId, action: "record.viewed" }));
+});

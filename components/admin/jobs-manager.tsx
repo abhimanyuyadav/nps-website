@@ -1,6 +1,7 @@
 "use client";
 
-import { useMutation, usePaginatedQuery } from "convex/react";
+import { useRecordPages } from "./use-record-access";
+import { useMutation } from "convex/react";
 import { AlertTriangle, CheckCircle2, Clock3, LoaderCircle, RefreshCcw } from "lucide-react";
 import { useState } from "react";
 import { ADMIN_ACCESS_ROLES } from "@/lib/admin/authorization";
@@ -44,7 +45,7 @@ function JobsData() {
     results,
     status: paginationStatus,
     loadMore,
-  } = usePaginatedQuery(
+  } = useRecordPages(
     adminApi.listJobs,
     {
       ...(status === "all" ? {} : { status }),

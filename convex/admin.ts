@@ -2175,7 +2175,7 @@ export const listAuditLogs = query({
   },
 });
 
-export const listJobs = query({
+export const listJobs = internalQuery({
   args: {
     paginationOpts: paginationOptsValidator,
     status: v.optional(v.string()),

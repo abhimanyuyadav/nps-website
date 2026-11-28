@@ -1,3 +1,4 @@
+import { jobSummary } from "@/lib/admin/job-summary";
 import { readBoundedJson } from "@/lib/server/request-body";
 import { createHmac, randomUUID } from "node:crypto";
 import { auth } from "@clerk/nextjs/server";
@@ -24,6 +25,11 @@ const status = z.string().min(1).max(64).optional();
 const type = z.enum(["contacts", "admissions", "eventRegistrations"]);
 const read = z.literal("read");
 const selection = z.union([
+  z.strictObject({
+    operation: read,
+    source: z.literal("admin:listJobs"),
+    params: z.strictObject({ paginationOpts, status, type: z.string().min(1).max(64).optional() }),
+  }),
   z.strictObject({
     operation: read,
     source: z.literal("admin:listSubmissions"),
@@ -76,11 +82,13 @@ export async function POST(request: Request) {
   const kind: ArchiveRecordType =
     spec.operation === "export"
       ? "eventRegistrations"
-      : "type" in spec.params
-        ? spec.params.type
-        : spec.source === "admin:listSubscribers"
-          ? "newsletterSubscribers"
-          : "aiConversations";
+      : spec.source === "admin:listJobs"
+        ? "jobs"
+        : "type" in spec.params
+          ? spec.params.type
+          : spec.source === "admin:listSubscribers"
+            ? "newsletterSubscribers"
+            : "aiConversations";
   const primaryUrl = process.env.NEXT_PUBLIC_CONVEX_URL;
   const archiveUrl = process.env.NEXT_PUBLIC_ARCHIVE_CONVEX_URL;
   const key = process.env.FORM_SERVICE_SECRET;
@@ -142,6 +150,9 @@ export async function POST(request: Request) {
               params: spec.params,
             })
           : await archive.query(makeFunctionReference<"query">(spec.source), spec.params);
+      if (spec.source === "admin:listJobs") {
+        result = { ...result, page: result.page.map(jobSummary) };
+      }
       const rows = result?.page ?? (result ? [result.conversation ?? result] : []);
       ids = rows.map((row: { _id: string }) => row._id);
       if (spec.source === "admin:getSubmission" && result && result._id !== spec.params.id)
@@ -149,7 +160,12 @@ export async function POST(request: Request) {
       if (
         spec.source === "admin:getAiConversation" &&
         result &&
-        result.conversation?._id !== spec.params.conversationId
+        (result.conversation?._id !== spec.params.conversationId ||
+          !Array.isArray(result.messages) ||
+          !result.messages.every(
+            (message: { conversationId?: string } | null) =>
+              message?.conversationId === spec.params.conversationId,
+          ))
       )
         return reply(null, 409);
     }

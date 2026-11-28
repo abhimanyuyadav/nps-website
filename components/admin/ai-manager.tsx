@@ -1,7 +1,7 @@
 "use client";
 import { useRecordPages, useRecordDetail } from "./use-record-access";
 
-import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import {
   Bot,
   CheckCircle2,
@@ -45,7 +45,7 @@ function AiData() {
     results: jobs,
     status: jobsStatus,
     loadMore: loadMoreJobs,
-  } = usePaginatedQuery(adminApi.listJobs, { type: "ai_response" }, { initialNumItems: 12 });
+  } = useRecordPages(adminApi.listJobs, { type: "ai_response" }, { initialNumItems: 12 });
   const {
     results: conversations,
     status: conversationsStatus,

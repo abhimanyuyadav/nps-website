@@ -1,3 +1,4 @@
+import { ALLOWED_MIME_TYPES, MAX_FILE_SIZE } from "../lib/media-upload-policy";
 import { ConvexError, v } from "convex/values";
 import { paginationResultValidator } from "convex/server";
 import { internalQuery, mutation, query } from "./_generated/server";
@@ -8,23 +9,6 @@ import { writeAudit } from "./lib/audit";
 
 const MEDIA_ROLES = ["admin", "publisher", "editor"] as const;
 const MEDIA_PUBLISH_ROLES = ["admin", "publisher"] as const;
-const ALLOWED_MIME_TYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-  "image/avif",
-  "video/mp4",
-  "video/webm",
-  "video/quicktime",
-  "application/pdf",
-  "application/msword",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "application/vnd.ms-excel",
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-]);
-const MAX_FILE_SIZE = 50 * 1024 * 1024;
-
 const mediaAssetValidator = v.object({
   _id: v.id("mediaAssets"),
   _creationTime: v.number(),

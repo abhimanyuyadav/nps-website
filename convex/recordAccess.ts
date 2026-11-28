@@ -1,3 +1,4 @@
+import { jobSummary } from "../lib/admin/job-summary";
 import { makeFunctionReference, paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
@@ -8,6 +9,7 @@ import { boundedPaginationOpts } from "./lib/validators";
 // Only these private queries can be used here. Each one enforces its existing role checks.
 const collections = {
   "admin:listContent": "content",
+  "admin:listJobs": "jobs",
   "admin:listUsers": "users",
   "admin:getStaffRecord": "users",
   "admin:listSubmissions": "submissions",
@@ -28,7 +30,8 @@ function sourceName(name: string): Source {
 }
 async function fetchRecords(ctx: QueryCtx | MutationCtx, source: string, params: any) {
   if (params.paginationOpts) boundedPaginationOpts(params.paginationOpts);
-  return ctx.runQuery(makeFunctionReference<"query">(sourceName(source)), params);
+  const result = await ctx.runQuery(makeFunctionReference<"query">(sourceName(source)), params);
+  return source === "admin:listJobs" ? { ...result, page: result.page.map(jobSummary) } : result;
 }
 async function fingerprint(value: unknown) {
   const bytes = new TextEncoder().encode(JSON.stringify(value));
@@ -61,7 +64,8 @@ export const read = mutation({
     const actor = await requireUser(ctx);
     const result = await fetchRecords(ctx, source, params);
     const rows: Row[] = result?.page ?? (result ? [result.conversation ?? result] : []);
-    const entityType = params.type ?? collections[sourceName(source)];
+    const collection = collections[sourceName(source)];
+    const entityType = collection === "jobs" ? collection : params.type ?? collection;
     for (const row of rows) {
       await writeAudit(ctx, actor, {
         action: "record.viewed",
