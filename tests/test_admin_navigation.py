@@ -18,6 +18,26 @@ class AdminNavigationTests(unittest.TestCase):
                 with self.subTest(key=key, name=name):
                     self.assertIn(key, classify("open " + name)["keys"])
 
+    def test_spoken_commands_and_menu_names(self):
+        cases = {
+            "Open the teachers?": ["teachers"],
+            "open department?": ["departments"],
+            "ग्यालरी खोल्नुहोस्?": ["gallery"],
+            "होमपेजको मुख्य फोटो खोल्नुहोस्।": ["home-cards-hero"],
+            "गृहपृष्ठको फोटो खोल्नुहोस्।": ["home-cards-hero"],
+            "विभागको पृष्ठभूमि फोटो खोल्नुहोस्।": ["department-photo"],
+            "विद्यालय जीवनको तस्बिर खोल्नुहोस्।": ["campus-life-photo"],
+            "open the tools menu": ["media", "ai", "jobs"],
+            "उपकरणहरू खोल्नुहोस्।": ["media", "ai", "jobs"],
+            "open AI and automation": ["ai", "jobs"],
+            "open school email": ["settings-contact"],
+            "/admin/users?": [],
+            "https://example.org/teachers?": [],
+        }
+        for command, expected in cases.items():
+            with self.subTest(command=command):
+                self.assertEqual(classify(command)["keys"], expected)
+
     def test_intents(self):
         for command, result in [
             ("open department, I want to change something", ["departments"]),

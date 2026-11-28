@@ -24,7 +24,9 @@
       "campus life photo",
       "school life hero image",
       "hero image",
-      "विद्यालय जीवनको फोटो"
+      "विद्यालय जीवनको फोटो",
+      "विद्यालय जीवनको तस्बिर",
+      "विद्यालय जीवनको तस्वीर"
     ]
   },
   {
@@ -76,7 +78,9 @@
       "department background",
       "departments hero image",
       "hero image",
-      "विभागको फोटो"
+      "विभागको फोटो",
+      "विभागको पृष्ठभूमि फोटो",
+      "विभागको तस्बिर"
     ],
     "roles": [
       "admin",
@@ -97,7 +101,11 @@
       "hero photo",
       "homepage banner",
       "मुखपृष्ठको फोटो",
-      "होमपेज हिरो इमेज"
+      "होमपेज हिरो इमेज",
+      "होमपेजको मुख्य फोटो",
+      "गृहपृष्ठको फोटो",
+      "गृहपृष्ठको मुख्य फोटो",
+      "homepage hero photo"
     ]
   },
   {
@@ -348,7 +356,10 @@
       "office hours",
       "phone number",
       "public email",
-      "सम्पर्क विवरण"
+      "सम्पर्क विवरण",
+      "school email",
+      "school phone",
+      "विद्यालयको इमेल"
     ]
   },
   {

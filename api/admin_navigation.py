@@ -12,7 +12,7 @@ ALIASES = {
     "home-sections": "Edit homepage words and images|homepage sections|home sections|मुखपृष्ठका खण्डहरू|मुखपृष्ठ खण्ड",
     "home-cards": "Edit homepage slides and cards|homepage highlights|home cards|home highlights|मुखपृष्ठका कार्डहरू|मुखपृष्ठ कार्ड",
     "pages": "website pages|page editor|वेबसाइटका पृष्ठहरू|वेबसाइट पृष्ठ",
-    "navigation": "Edit footer menu|main menu|navigation menus|footer menu|main menu|navigation menus|navigation|menu|menus|मेनु|मेनुहरू",
+    "navigation": "Edit navigation menus|footer menu|main menu|navigation menus|navigation|menu|menus|मेनु|मेनुहरू",
     "leadership": "Manage leadership profiles|leadership|school leaders|नेतृत्व|विद्यालय नेतृत्व",
     "testimonials": "Edit comments from the school community|testimonials|testimonial|प्रतिक्रिया|प्रशंसापत्र",
     "programs": "Manage programmes|programmes|programs|academic program|academic programmes|शैक्षिक कार्यक्रम",
@@ -46,6 +46,7 @@ EDITOR_PATHS = {row["href"]: row["key"] for row in EDITORS}
 for row in EDITORS:
     ALIASES[row["key"]] = "|".join([row["label"], *row["aliases"]])
 GROUPS = {
+    "ai automation": ["ai", "jobs"],
     "updates": ["news", "articles", "notices", "events", "documents"],
     "communications": ["forms", "contacts", "registrations", "newsletter"],
     "home site": ["home-sections", "home-cards", "pages", "navigation"],
@@ -55,7 +56,16 @@ GROUPS = {
     "tools": ["media", "ai", "jobs"],
     "administration": ["navigation", "users", "audit", "settings"],
 }
-DIRECTORY = ( "all editors", "all submenus", "सबै खोल्नुहोस्", "list all pages", "list all admin pages", "show all my pages", "list pages", "all pages", "show directory", "सबै पृष्ठ", "सबै पृष्ठहरू")
+GROUP_NAMES = {
+    "updates": "updates", "अद्यावधिक": "updates",
+    "communications": "communications", "सञ्चार": "communications",
+    "home site": "home site", "home and site": "home site", "गृहपृष्ठ र वेबसाइट": "home site",
+    "ai automation": "ai automation", "ai and automation": "ai automation", "एआई र स्वचालन": "ai automation",
+    "start": "start", "सुरु": "start", "publish": "publish", "प्रकाशन": "publish",
+    "requests": "requests", "अनुरोधहरू": "requests", "tools": "tools", "उपकरण": "tools", "उपकरणहरू": "tools",
+    "administration": "administration", "प्रशासन": "administration",
+}
+DIRECTORY = ("all editors", "all submenus", "सबै खोल्नुहोस्", "list all pages", "list all admin pages", "show all my pages", "list pages", "all pages", "show directory", "सबै पृष्ठ", "सबै पृष्ठहरू")
 DETAIL = re.compile(r"(?:/admin/admissions/|(?:application|आवेदन)\s+(?:id\s+)?)([a-z0-9]{20,64})(?:\?archive=1)?$", re.I)
 
 
@@ -68,6 +78,8 @@ def classify(message):
     value = message.strip()
     if value in EDITOR_PATHS:
         return {"keys": [EDITOR_PATHS[value]]}
+    if not value.startswith("/") and value.endswith("?"):
+        value = value.rstrip("?").rstrip()
     # A pasted destination must be a complete, local admin path.
     if any(c in value for c in "/:\\?#"):
         if not re.fullmatch(r"/admin(?:/[a-z0-9-]+){0,2}(?:\?archive=1)?", value):
@@ -87,8 +99,10 @@ def classify(message):
         return {"directory": True}
     if query.strip() in {"i want to edit", "edit", "editor"}:
         return {"keys": ["website"]}
-    group = query.strip().removeprefix("open ").removesuffix(" menu")
-    if group in GROUPS:
+    name = re.sub(r"^(?:please )?(?:open|show|list)(?: me)? (?:the )?", "", query.strip())
+    name = re.sub(r" (?:खोल्नुहोस्|खोल्नुहोस|खोल|देखाउनुहोस्)$", "", name)
+    group = GROUP_NAMES.get(re.sub(r" (?:menu|मेनु)$", "", name))
+    if group:
         return {"keys": GROUPS[group]}
     matches = {}
     for key, aliases in ALIASES.items():
