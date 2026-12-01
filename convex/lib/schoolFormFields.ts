@@ -6,4 +6,9 @@ export const field = v.object({
   options: v.array(v.string()),
 });
 export type SchoolField = Infer<typeof field>;
-export const formState = v.union(v.literal("draft"), v.literal("open"), v.literal("closed"));
+export const formState = v.union(
+  v.literal("draft"),
+  v.literal("open"),
+  v.literal("closed"),
+  v.literal("archived"),
+);

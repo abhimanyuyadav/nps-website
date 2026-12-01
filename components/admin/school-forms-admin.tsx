@@ -1,4 +1,6 @@
 "use client";
+import { SchoolAnswerFields } from "@/components/forms/school-response-form";
+import { formTemplates, type FormTemplate } from "@/lib/admin/school-form-templates";
 import { useRecordPages } from "./use-record-access";
 import { makeFunctionReference, type PaginationOptions, type PaginationResult } from "convex/server";
 import { useState, type FormEvent } from "react";
@@ -19,46 +21,108 @@ function message(e: unknown) {
     ? e.data.message
     : "Could not save. Check your connection and try again.";
 }
-function Editor({ form, done }: { form?: Doc<"schoolForms">; done: (id: Id<"schoolForms">) => void }) {
+function Editor({
+  form,
+  template,
+  done,
+  cancel,
+}: {
+  form?: Doc<"schoolForms">;
+  template: FormTemplate;
+  done: (id: Id<"schoolForms">, notice: string) => void;
+  cancel: () => void;
+}) {
   const save = useMutation(api.schoolForms.saveDraft);
-  const [fields, setFields] = useState<SchoolField[]>(form?.fields ?? [blank()]),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+  const [original] = useState(form);
+  const initial = original ?? formTemplates[template];
+  const [title, setTitle] = useState(initial.title);
+  const [description, setDescription] = useState(initial.description);
+  const [fields, setFields] = useState<SchoolField[]>(initial.fields);
+  const [preview, setPreview] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const draft = !original || original.status === "draft";
   const edit = (i: number, patch: Partial<SchoolField>) =>
     setFields((list) => list.map((f, j) => (i === j ? { ...f, ...patch } : f)));
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const data = new FormData(e.currentTarget);
+  async function persist(publish = false) {
     setBusy(true);
     setError("");
     try {
-      done(
-        await save({
-          id: form?._id,
-          revision: form?.revision,
-          title: String(data.get("title")),
-          description: String(data.get("description")),
-          fields,
-        }),
-      );
+      const id = await save({
+        id: original?._id,
+        revision: original?.revision,
+        title,
+        description,
+        fields,
+        publish,
+      });
+      done(id, publish ? "Form published." : draft ? "Draft saved." : "Changes saved.");
     } catch (e) {
       setError(message(e));
     } finally {
       setBusy(false);
     }
   }
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const button = (e.nativeEvent as SubmitEvent).submitter;
+    if (button?.getAttribute("value") === "save") {
+      void persist();
+      return;
+    }
+    setError("");
+    setPreview(true);
+  }
+  if (preview)
+    return (
+      <section className={panel}>
+        <h2 className="text-xl font-bold">Preview</h2>
+        <div className="mx-auto max-w-3xl">
+          <h3 className="text-3xl font-extrabold text-indigo-950">{title}</h3>
+          <p className="mt-3 whitespace-pre-line text-slate-700">{description}</p>
+          <div className="mt-8 space-y-5 rounded-2xl border bg-white p-5 sm:p-8">
+            <SchoolAnswerFields fields={fields} />
+            <button disabled className={secondaryButtonClass}>
+              Send answers
+            </button>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <button disabled={busy} className={secondaryButtonClass} onClick={() => setPreview(false)}>
+            Back to questions
+          </button>
+          {draft && (
+            <button disabled={busy} className={secondaryButtonClass} onClick={() => void persist()}>
+              Save draft
+            </button>
+          )}
+          <button disabled={busy} className={primaryButtonClass} onClick={() => void persist(draft)}>
+            {draft ? "Publish form" : "Save changes"}
+          </button>
+        </div>
+        {error && <p role="alert">{error}</p>}
+      </section>
+    );
   return (
     <form className={panel} onSubmit={submit}>
-      <h2 className="text-xl font-bold">{form ? "Edit draft" : "Create a form"}</h2>
+      <h2 className="text-xl font-bold">{original ? "Edit form" : "Create a form"}</h2>
       <label className="block font-semibold">
         Form title
-        <input name="title" defaultValue={form?.title} className={inputClass} maxLength={120} required />
+        <input
+          name="title"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          className={inputClass}
+          maxLength={120}
+          required
+        />
       </label>
       <label className="block font-semibold">
         Instructions
         <textarea
           name="description"
-          defaultValue={form?.description}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
           className={inputClass}
           maxLength={1500}
           rows={2}
@@ -86,7 +150,7 @@ function Editor({ form, done }: { form?: Doc<"schoolForms">; done: (id: Id<"scho
             >
               <option value="text">Short answer</option>
               <option value="paragraph">Long answer</option>
-              <option value="choice">Multiple choice (one answer)</option>
+              <option value="choice">Choose one</option>
               <option value="date">Date</option>
             </select>
           </label>
@@ -112,13 +176,34 @@ function Editor({ form, done }: { form?: Doc<"schoolForms">; done: (id: Id<"scho
               This question must be answered
             </label>
             {fields.length > 1 && (
-              <button
-                type="button"
-                className={secondaryButtonClass}
-                onClick={() => setFields(fields.filter((_, j) => j !== i))}
-              >
-                Remove question
-              </button>
+              <>
+                {" "}
+                {[-1, 1].map((step) => (
+                  <button
+                    key={step}
+                    type="button"
+                    className={secondaryButtonClass}
+                    disabled={!fields[i + step]}
+                    aria-label={`Move question ${i + 1} ${step < 0 ? "up" : "down"}`}
+                    onClick={() =>
+                      setFields((list) => {
+                        const next = [...list];
+                        [next[i], next[i + step]] = [next[i + step], next[i]];
+                        return next;
+                      })
+                    }
+                  >
+                    {step < 0 ? "Move up" : "Move down"}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className={secondaryButtonClass}
+                  onClick={() => setFields(fields.filter((_, j) => j !== i))}
+                >
+                  Remove question
+                </button>
+              </>
             )}
           </div>
         </fieldset>
@@ -132,8 +217,14 @@ function Editor({ form, done }: { form?: Doc<"schoolForms">; done: (id: Id<"scho
         >
           Add question
         </button>
-        <button className={primaryButtonClass} disabled={busy}>
-          Save draft
+        <button type="submit" value="preview" className={primaryButtonClass} disabled={busy}>
+          Preview
+        </button>
+        <button type="submit" value="save" className={secondaryButtonClass} disabled={busy}>
+          {draft ? "Save draft" : "Save changes"}
+        </button>
+        <button type="button" className={secondaryButtonClass} disabled={busy} onClick={cancel}>
+          Cancel
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
@@ -141,7 +232,11 @@ function Editor({ form, done }: { form?: Doc<"schoolForms">; done: (id: Id<"scho
   );
 }
 
-const formResponseList = makeFunctionReference<"query", { id: Id<"schoolForms">; paginationOpts: PaginationOptions }, PaginationResult<Doc<"schoolResponses">>>("schoolForms:responses");
+const formResponseList = makeFunctionReference<
+  "query",
+  { id: Id<"schoolForms">; paginationOpts: PaginationOptions },
+  PaginationResult<Doc<"schoolResponses">>
+>("schoolForms:responses");
 function Responses({ form }: { form: Doc<"schoolForms"> }) {
   const { results, status, loadMore } = useRecordPages(
     formResponseList,
@@ -160,7 +255,9 @@ function Responses({ form }: { form: Doc<"schoolForms"> }) {
           <dl>
             {r.answers.map((a, i) => (
               <div className="my-3" key={i}>
-                <dt className="font-bold">{form.fields[i]?.label}</dt>
+                <dt className="font-bold">
+                  {r.questionLabels?.[i] ?? form.originalLabels?.[i] ?? form.fields[i]?.label}
+                </dt>
                 <dd className="break-words whitespace-pre-wrap">{a || "No answer"}</dd>
               </div>
             ))}
@@ -260,6 +357,38 @@ function Workspace() {
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
   const current = results.find((f) => f._id === selection);
+  const remove = useMutation(api.schoolForms.remove);
+  const hasAnswers = useQuery(api.schoolForms.hasResponses, current ? { id: current._id } : "skip");
+  const [template, setTemplate] = useState<FormTemplate | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [confirm, setConfirm] = useState<{
+    id: Id<"schoolForms">;
+    revision: number;
+    action: "archive" | "delete";
+  } | null>(null);
+  function choose(id: string) {
+    select(id);
+    setTemplate(null);
+    setEditing(false);
+    setConfirm(null);
+    setNotice("");
+  }
+  async function finishRemoval() {
+    if (!confirm) return;
+    setBusy(true);
+    try {
+      await remove(confirm);
+      choose(confirm.action === "archive" ? confirm.id : "");
+      setNotice(
+        confirm.action === "archive" ? "Form archived. You can still read its answers." : "Form deleted.",
+      );
+    } catch (e) {
+      setNotice(message(e));
+      setConfirm(null);
+    } finally {
+      setBusy(false);
+    }
+  }
   async function update(f: Doc<"schoolForms">) {
     setBusy(true);
     setNotice("");
@@ -286,8 +415,7 @@ function Workspace() {
           <button
             className={primaryButtonClass}
             onClick={() => {
-              select("new");
-              setNotice("");
+              choose("new");
             }}
           >
             Create form
@@ -299,8 +427,7 @@ function Workspace() {
             key={f._id}
             className="flex w-full items-center justify-between gap-3 border-t py-3 text-left"
             onClick={() => {
-              select(f._id);
-              setNotice("");
+              choose(f._id);
             }}
           >
             <strong>{f.title}</strong>
@@ -313,17 +440,31 @@ function Workspace() {
           </button>
         )}
       </section>
-      {(selection === "new" || current?.status === "draft") && (
+      {selection === "new" && !template && (
+        <section className={panel}>
+          <h2 className="text-xl font-bold">Choose a starting point</h2>
+          <div className="flex flex-wrap gap-3">
+            {(Object.keys(formTemplates) as FormTemplate[]).map((key) => (
+              <button key={key} className={secondaryButtonClass} onClick={() => setTemplate(key)}>
+                {formTemplates[key].title || "Blank form"}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      {((selection === "new" && template) || (current && editing)) && (
         <Editor
-          key={current?._id ?? "new"}
+          key={current?._id ?? template}
           form={current}
-          done={(id) => {
-            select(id);
-            setNotice("Draft saved. Publish it when it is ready for families.");
+          template={template ?? "blank"}
+          cancel={() => choose(current?._id ?? "new")}
+          done={(id, msg) => {
+            choose(id);
+            setNotice(msg);
           }}
         />
       )}
-      {current && (
+      {current && !editing && (
         <section className={panel}>
           <h2 className="text-xl font-bold">{current.title}</h2>
           <p>
@@ -331,22 +472,69 @@ function Workspace() {
               ? "Publish this form so families can find it on the forms page and the homepage."
               : current.status === "open"
                 ? "This form is accepting responses."
-                : "This form is closed. Staff can still read its responses."}
+                : current.status === "archived"
+                  ? "Archived. Staff can still read earlier answers."
+                  : "This form is closed. Staff can still read its responses."}
           </p>
           <div className="flex flex-wrap items-center gap-4">
-            <button className={primaryButtonClass} disabled={busy} onClick={() => update(current)}>
-              {current.status === "draft"
-                ? "Publish form"
-                : current.status === "open"
-                  ? "Close form"
-                  : "Reopen form"}
-            </button>
+            {current.status !== "archived" && (
+              <>
+                <button
+                  className={secondaryButtonClass}
+                  disabled={busy}
+                  onClick={() => {
+                    setEditing(true);
+                    setConfirm(null);
+                    setNotice("");
+                  }}
+                >
+                  Edit form
+                </button>
+                <button className={primaryButtonClass} disabled={busy} onClick={() => update(current)}>
+                  {current.status === "draft"
+                    ? "Publish form"
+                    : current.status === "open"
+                      ? "Close form"
+                      : "Reopen form"}
+                </button>
+              </>
+            )}
+            {hasAnswers !== undefined && (!hasAnswers || current.status !== "archived") && (
+              <button
+                disabled={busy}
+                className={secondaryButtonClass}
+                onClick={() =>
+                  setConfirm({
+                    id: current._id,
+                    revision: current.revision,
+                    action: hasAnswers ? "archive" : "delete",
+                  })
+                }
+              >
+                {hasAnswers ? "Archive form" : "Delete form"}
+              </button>
+            )}
             {current.status === "open" && (
               <Link href={"/forms/" + current._id} className="underline">
                 View public form
               </Link>
             )}
           </div>
+          {confirm && (
+            <div className="space-y-3 rounded-xl border p-4">
+              <p>
+                {confirm.action === "archive"
+                  ? "Archive this form and keep its answers?"
+                  : "Delete this form? It has no answers. This cannot be undone."}
+              </p>
+              <button className={primaryButtonClass} disabled={busy} onClick={finishRemoval}>
+                {confirm.action === "archive" ? "Yes, archive" : "Yes, delete"}
+              </button>{" "}
+              <button className={secondaryButtonClass} disabled={busy} onClick={() => setConfirm(null)}>
+                Cancel
+              </button>
+            </div>
+          )}
         </section>
       )}
       {notice && <p role="status">{notice}</p>}

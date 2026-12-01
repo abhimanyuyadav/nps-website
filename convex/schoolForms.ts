@@ -28,7 +28,9 @@ export const publicForm = query({
   handler: async (ctx, { id }) => {
     const key = ctx.db.normalizeId("schoolForms", id);
     const form = key && (await ctx.db.get("schoolForms", key));
-    return form && form.status === "open" ? form : null;
+    if (!form || form.status !== "open") return null;
+    const { _id, _creationTime, title, description, fields, revision, status, updatedAt } = form;
+    return { _id, _creationTime, title, description, fields, revision, status, updatedAt };
   },
 });
 export const staffList = query({
@@ -56,9 +58,10 @@ export const saveDraft = mutation({
     title: v.string(),
     description: v.string(),
     fields: v.array(field),
+    publish: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    await requireRole(ctx, ["admin"]);
+    const actor = await requireRole(ctx, ["admin"]);
     const title = args.title.trim(),
       description = args.description.trim();
     if (
@@ -84,11 +87,37 @@ export const saveDraft = mutation({
       return { ...f, label, options };
     });
     const values = { title, description, fields, updatedAt: Date.now() };
-    if (!args.id) return ctx.db.insert("schoolForms", { ...values, status: "draft", revision: 1 });
+    if (!args.id) {
+      const id = await ctx.db.insert("schoolForms", {
+        ...values,
+        status: args.publish ? "open" : "draft",
+        revision: 1,
+      });
+      await writeAudit(ctx, actor, {
+        action: "form.created",
+        entityType: "schoolForms",
+        entityId: id,
+        summary: args.publish ? "Published a new form." : "Created a form draft.",
+      });
+      return id;
+    }
     const old = await ctx.db.get("schoolForms", args.id);
-    if (!old || old.status !== "draft" || old.revision !== args.revision)
-      invalid("This draft changed. Reopen it before editing.");
-    await ctx.db.patch("schoolForms", old._id, { ...values, revision: old.revision + 1 });
+    if (!old || old.status === "archived" || old.revision !== args.revision)
+      invalid("This form changed. Cancel editing and open it again.");
+    if (args.publish && old.status !== "draft") invalid("Only a draft can be published here.");
+    // Before published forms could be edited, historical answers only stored their position.
+    await ctx.db.patch("schoolForms", old._id, {
+      ...values,
+      revision: old.revision + 1,
+      status: args.publish ? "open" : old.status,
+      originalLabels: old.originalLabels ?? old.fields.map((f) => f.label),
+    });
+    await writeAudit(ctx, actor, {
+      action: "form.edited",
+      entityType: "schoolForms",
+      entityId: old._id,
+      summary: args.publish ? "Edited and published a form." : "Edited a form.",
+    });
     return old._id;
   },
 });
@@ -100,6 +129,8 @@ export const setStatus = mutation({
     if (
       !old ||
       old.revision !== revision ||
+      status === "archived" ||
+      old.status === "archived" ||
       status === "draft" ||
       old.status === status ||
       (old.status === "draft" && status !== "open")
@@ -108,6 +139,51 @@ export const setStatus = mutation({
     await ctx.db.patch("schoolForms", id, { status, updatedAt: Date.now(), revision: revision + 1 });
   },
 });
+export const hasResponses = query({
+  args: { id: v.id("schoolForms") },
+  handler: async (ctx, { id }) => {
+    await requireRole(ctx, ["admin"]);
+    return !!(await ctx.db
+      .query("schoolResponses")
+      .withIndex("by_form", (q) => q.eq("formId", id))
+      .first());
+  },
+});
+
+export const remove = mutation({
+  args: {
+    id: v.id("schoolForms"),
+    revision: v.number(),
+    action: v.union(v.literal("archive"), v.literal("delete")),
+  },
+  handler: async (ctx, { id, revision, action }) => {
+    const actor = await requireRole(ctx, ["admin"]);
+    const form = await ctx.db.get("schoolForms", id);
+    if (!form || form.revision !== revision) invalid("This form changed. Open it again.");
+    if (action === "archive") {
+      if (form.status === "archived") invalid("This form is already archived.");
+      await ctx.db.patch("schoolForms", id, {
+        status: "archived",
+        updatedAt: Date.now(),
+        revision: revision + 1,
+      });
+    } else {
+      const answer = await ctx.db
+        .query("schoolResponses")
+        .withIndex("by_form", (q) => q.eq("formId", id))
+        .first();
+      if (answer) invalid("This form has answers. Archive it to keep them.");
+      await ctx.db.delete("schoolForms", id);
+    }
+    await writeAudit(ctx, actor, {
+      action: "form." + (action === "archive" ? "archived" : "deleted"),
+      entityType: "schoolForms",
+      entityId: id,
+      summary: action === "archive" ? "Archived a form." : "Deleted an empty form.",
+    });
+  },
+});
+
 export const record = internalMutation({
   args: {
     id: v.string(),
@@ -163,9 +239,12 @@ export const record = internalMutation({
     const id = await ctx.db.insert("schoolResponses", {
       formId: form._id,
       expiresAt: schoolResponseExpiry(form._id, form.revision, Date.now()),
-      ...(args.consentVersion ? { consent: { at: Date.now(), version: args.consentVersion, formRevision: form.revision } } : {}),
+      ...(args.consentVersion
+        ? { consent: { at: Date.now(), version: args.consentVersion, formRevision: form.revision } }
+        : {}),
       email,
       answers,
+      questionLabels: form.fields.map((f) => f.label),
       reference,
       submissionId: args.submissionId,
     });
@@ -191,8 +270,12 @@ export const setRetentionHold = mutation({
     if (!response) invalid("Response unavailable.");
     if (Boolean(response.retentionHold) === hold) return;
     await ctx.db.patch("schoolResponses", id, { retentionHold: hold || undefined });
-    await writeAudit(ctx, actor, { action: hold ? "retention.hold_set" : "retention.hold_released",
-      entityType: "schoolResponses", entityId: id, summary: hold ? "Placed a preservation hold." : "Released a preservation hold." });
+    await writeAudit(ctx, actor, {
+      action: hold ? "retention.hold_set" : "retention.hold_released",
+      entityType: "schoolResponses",
+      entityId: id,
+      summary: hold ? "Placed a preservation hold." : "Released a preservation hold.",
+    });
   },
 });
 

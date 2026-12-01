@@ -120,6 +120,7 @@ export default defineSchema({
     title: v.string(),
     description: v.string(),
     fields: v.array(schoolField),
+    originalLabels: v.optional(v.array(v.string())),
     status: formState,
     revision: v.number(),
     updatedAt: v.number(),
@@ -131,6 +132,7 @@ export default defineSchema({
     formId: v.id("schoolForms"),
     email: v.string(),
     answers: v.array(v.string()),
+    questionLabels: v.optional(v.array(v.string())),
     reference: v.string(),
     submissionId: v.string(),
   })
