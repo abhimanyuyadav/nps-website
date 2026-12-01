@@ -25,7 +25,7 @@ afterEach(() => {
   mock.rows = [];
   mock.hasAnswers = false;
 });
-const click = (name: string) => fireEvent.click(screen.getByRole("button", { name, exact: true }));
+const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 it("chooses a template, edits it, previews family fields, and publishes only on confirmation", async () => {
   mock.save.mockResolvedValue("example");
   render(<SchoolFormsAdmin />);
