@@ -1,7 +1,8 @@
 "use client";
+import { useWorkflowMutation } from "./use-workflow-mutation";
 import { useRecordPages } from "./use-record-access";
 
-import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
+import { usePaginatedQuery, useQuery } from "convex/react";
 import {
   Ban,
   CalendarClock,
@@ -110,7 +111,7 @@ function CampaignsPanel() {
   const [scheduling, setScheduling] = useState<AdminRecord | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ kind: "error" | "success"; text: string } | null>(null);
-  const cancelCampaign = useMutation(adminApi.cancelNewsletterCampaign);
+  const cancelCampaign = useWorkflowMutation(adminApi.cancelNewsletterCampaign);
   const { results, status, loadMore } = usePaginatedQuery(
     adminApi.listNewsletterCampaigns,
     filter === "all" ? {} : { status: filter },
@@ -312,7 +313,7 @@ function CampaignEditorForm({
   const [body, setBody] = useState(String(item?.body ?? ""));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const upsert = useMutation(adminApi.upsertNewsletterCampaign);
+  const upsert = useWorkflowMutation(adminApi.upsertNewsletterCampaign);
   const { dialogRef, onDialogKeyDown } = useModalAccessibility<HTMLFormElement>(true, onClose);
 
   async function submit(event: FormEvent) {
@@ -469,7 +470,7 @@ function ScheduleCampaign({
   const [sendAt, setSendAt] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const schedule = useMutation(adminApi.scheduleNewsletterCampaign);
+  const schedule = useWorkflowMutation(adminApi.scheduleNewsletterCampaign);
   const { dialogRef, onDialogKeyDown } = useModalAccessibility<HTMLFormElement>(true, onClose);
 
   async function submit(event: FormEvent) {
@@ -545,7 +546,7 @@ function SubscribersPanel() {
   const [search, setSearch] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ kind: "error" | "success"; text: string } | null>(null);
-  const update = useMutation(adminApi.updateSubscriber);
+  const update = useWorkflowMutation(adminApi.updateSubscriber);
   const { results, status, loadMore } = useRecordPages(
     adminApi.listSubscribers,
     filter === "all" ? {} : { status: filter },

@@ -5,6 +5,7 @@ import { ConvexProviderWithAuth, ConvexReactClient, useConvexAuth, useMutation }
 import { usePathname, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { HistoricalWorkflow } from "./use-workflow-mutation";
 import { api } from "@/convex/_generated/api";
 
 const url = process.env.NEXT_PUBLIC_WORKFLOW_CONVEX_URL;
@@ -52,11 +53,15 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const historyAvailable = pathname !== "/admin/forms";
   const archive = useSearchParams().get("archive") === "1" && historyAvailable;
-  if (!client) return children;
+  if (!client && !archive) return children;
   const detail = pathname.startsWith("/admin/admissions/");
   const archiveView = archiveClient ? (
-    <ConvexProviderWithClerk client={archiveClient} useAuth={useAuth}>{children}</ConvexProviderWithClerk>
-  ) : children;
+    <ConvexProviderWithClerk client={archiveClient} useAuth={useAuth}>
+      <HistoricalWorkflow.Provider value={true}>{children}</HistoricalWorkflow.Provider>
+    </ConvexProviderWithClerk>
+  ) : (
+    <p>Earlier school records are unavailable.</p>
+  );
   return (
     <>
       {!detail && historyAvailable && (
@@ -79,10 +84,12 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
       )}
       {archive ? (
         archiveView
-      ) : (
+      ) : client ? (
         <ConvexProviderWithAuth client={client} useAuth={useWorkflowAuth}>
           <WorkflowSession>{children}</WorkflowSession>
         </ConvexProviderWithAuth>
+      ) : (
+        children
       )}
     </>
   );

@@ -22,6 +22,18 @@ function asStaff(t: ReturnType<typeof convexTest>, clerkUserId: string) {
   });
 }
 
+it("records a new request under the requester without granting staff access or duplicating the entry", async () => {
+  const t = convexTest(schema, modules);
+  const caller = asStaff(t, "requester");
+  const id = await caller.mutation(api.users.syncCurrent, {});
+  expect(await caller.mutation(api.users.syncCurrent, {})).toEqual(id);
+  expect(await caller.query(api.users.current, {})).toMatchObject({status: "pending", roles: []});
+  const history = await t.run(ctx => ctx.db.query("auditLogs")
+    .withIndex("by_actor_created_at", q => q.eq("actorId", id)).collect());
+  expect(history).toHaveLength(1);
+  expect(history[0]).toMatchObject({action: "user.synced", actorId: id, actorClerkId: "requester", entityId: id});
+});
+
 describe("first-administrator bootstrap", () => {
   it("requires an authenticated Clerk session before checking deployment configuration", async () => {
     process.env.INITIAL_ADMIN_CLERK_USER_ID = "user_initial_admin";

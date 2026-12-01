@@ -1,7 +1,7 @@
 "use client";
+import { useWorkflowMutation } from "./use-workflow-mutation";
 
 import { useRecordPages } from "./use-record-access";
-import { useMutation } from "convex/react";
 import { AlertTriangle, CheckCircle2, Clock3, LoaderCircle, RefreshCcw } from "lucide-react";
 import { useState } from "react";
 import { ADMIN_ACCESS_ROLES } from "@/lib/admin/authorization";
@@ -53,7 +53,7 @@ function JobsData() {
     },
     { initialNumItems: 50 },
   );
-  const retry = useMutation(adminApi.retryJob);
+  const retry = useWorkflowMutation(adminApi.retryJob);
   if (paginationStatus === "LoadingFirstPage") return <LoadingPanel label="Loading background jobs" />;
   async function retryJob(item: AdminRecord) {
     setBusy(item._id);

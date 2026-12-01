@@ -1,3 +1,4 @@
+import { archiveWrite } from "@/lib/security/archive-write";
 import { jobSummary } from "@/lib/admin/job-summary";
 import { readBoundedJson } from "@/lib/server/request-body";
 import { createHmac, randomUUID } from "node:crypto";
@@ -76,19 +77,26 @@ export async function POST(request: Request) {
     return reply(null, 415);
   const { userId, getToken, sessionClaims } = await auth();
   if (!userId) return reply(null, 401);
-  const parsed = selection.safeParse(await readBoundedJson(request, 24576));
+  const write = new URL(request.url).searchParams.get("operation") === "write";
+  const parsed = write
+    ? archiveWrite.safeParse(await readBoundedJson(request, 320 * 1024))
+    : selection.safeParse(await readBoundedJson(request, 24576));
   if (!parsed.success) return reply(null, 400);
   const spec = parsed.data;
-  const kind: ArchiveRecordType =
-    spec.operation === "export"
-      ? "eventRegistrations"
-      : spec.source === "admin:listJobs"
-        ? "jobs"
-        : "type" in spec.params
-          ? spec.params.type
-          : spec.source === "admin:listSubscribers"
-            ? "newsletterSubscribers"
-            : "aiConversations";
+  const kind: ArchiveRecordType | undefined =
+    spec.operation === "write"
+      ? spec.source === "admin:updateSubmission"
+        ? spec.params.type
+        : undefined
+      : spec.operation === "export"
+        ? "eventRegistrations"
+        : spec.source === "admin:listJobs"
+          ? "jobs"
+          : "type" in spec.params
+            ? spec.params.type
+            : spec.source === "admin:listSubscribers"
+              ? "newsletterSubscribers"
+              : "aiConversations";
   const primaryUrl = process.env.NEXT_PUBLIC_CONVEX_URL;
   const archiveUrl = process.env.NEXT_PUBLIC_ARCHIVE_CONVEX_URL;
   const key = process.env.FORM_SERVICE_SECRET;
@@ -112,6 +120,10 @@ export async function POST(request: Request) {
     let ids: string[];
     const archiveMode = process.env.ARCHIVE_RECORD_API ?? "legacy";
     if (archiveMode !== "legacy" && archiveMode !== "audited") return reply(null, 503);
+    if (spec.operation === "write") {
+      return reply(await archive.mutation(makeFunctionReference<"mutation">(spec.source), spec.params));
+    }
+    if (!kind) return reply(null, 400);
     if (spec.operation === "export" && archiveMode === "audited") {
       const rows = await archive.mutation(
         makeFunctionReference<"mutation">("recordAccess:exportRegistrations"),

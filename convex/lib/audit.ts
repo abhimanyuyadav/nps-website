@@ -3,7 +3,7 @@ import type { Doc } from "../_generated/dataModel";
 
 export async function writeAudit(
   ctx: MutationCtx,
-  actor: Doc<"users"> | null,
+  actor: Pick<Doc<"users">, "_id" | "clerkUserId"> | null,
   entry: {
     action: string;
     entityType: string;

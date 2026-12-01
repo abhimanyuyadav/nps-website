@@ -1,6 +1,7 @@
 "use client";
+import { useWorkflowMutation } from "./use-workflow-mutation";
 
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import {
   Archive,
   BookOpenText,
@@ -116,8 +117,8 @@ function contextInput(context: AssistantContext, status = context.status): Assis
 export function AssistantContextManager({ contextLimit = 200 }: { contextLimit?: number }) {
   const [filter, setFilter] = useState<"all" | AssistantContextStatus>("all");
   const contexts = useQuery(assistantAdminApi.listContexts, filter === "all" ? {} : { status: filter });
-  const upsert = useMutation(assistantAdminApi.upsertContext);
-  const remove = useMutation(assistantAdminApi.removeContext);
+  const upsert = useWorkflowMutation(assistantAdminApi.upsertContext);
+  const remove = useWorkflowMutation(assistantAdminApi.removeContext);
   const [draft, setDraft] = useState<ContextDraft | null>(null);
   const [busyAction, setBusyAction] = useState<{ id: string; action: ContextBusyAction } | null>(null);
   const [saving, setSaving] = useState(false);

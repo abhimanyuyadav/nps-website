@@ -1,7 +1,8 @@
 "use client";
+import { useWorkflowMutation } from "./use-workflow-mutation";
 import { useRecordPages, useRecordDetail } from "./use-record-access";
 
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import {
   Bot,
   CheckCircle2,
@@ -51,7 +52,7 @@ function AiData() {
     status: conversationsStatus,
     loadMore: loadMoreConversations,
   } = useRecordPages(adminApi.listAiConversations, {}, { initialNumItems: 30 });
-  const setEnabled = useMutation(assistantAdminApi.setEnabled);
+  const setEnabled = useWorkflowMutation(assistantAdminApi.setEnabled);
   const [busy, setBusy] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: "error" | "success"; text: string } | null>(null);
@@ -276,7 +277,7 @@ export function ConversationReview({
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: "error" | "success"; text: string } | null>(null);
   const detail = useRecordDetail(adminApi.getAiConversation, selected ? { conversationId: selected } : "skip");
-  const closeConversation = useMutation(adminApi.closeAiConversation);
+  const closeConversation = useWorkflowMutation(adminApi.closeAiConversation);
   const { dialogRef, onDialogKeyDown } = useModalAccessibility<HTMLDivElement>(
     Boolean(selected),
     dismissReview,

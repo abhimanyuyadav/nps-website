@@ -24,8 +24,8 @@ vi.mock("convex/browser", () => ({
 }));
 const office = "https://school.example";
 const recordId = "00000000000000000000000000000001";
-const request = (spec: unknown, origin = office) =>
-  new Request(office + "/admin/archive-access", {
+const request = (spec: unknown, origin = office, suffix = "") =>
+  new Request(office + "/admin/archive-access" + suffix, {
     method: "POST",
     headers: { origin, "content-type": "application/json" },
     body: JSON.stringify(spec),
@@ -154,4 +154,79 @@ it("requires a current administrator and attributes filtered job views to jobs",
   expect(response.status).toBe(200);
   expect((await response.json()).page).toEqual([{ _id: recordId }]);
   expect(mocks.audit.mock.calls[0][1]).toMatchObject({ kind: "jobs", ids: [recordId] });
+});
+
+const writes = [
+  ["admin:retryJob", { jobId: recordId }],
+  ["admin:updateSubmission", { id: recordId, type: "admissions", status: "screening" }],
+  ["admin:closeAiConversation", { conversationId: recordId }],
+  ["admin:updateSubscriber", { subscriberId: recordId, status: "bounced" }],
+  ["admin:cancelNewsletterCampaign", { campaignId: recordId }],
+  ["admin:scheduleNewsletterCampaign", { campaignId: recordId }],
+  [
+    "admin:upsertNewsletterCampaign",
+    { campaign: { title: "Title", subject: "Test", body: "School fixture." } },
+  ],
+  ["assistantAdmin:setEnabled", { enabled: false }],
+  [
+    "assistantAdmin:upsertContext",
+    {
+      context: {
+        title: "Title",
+        category: "News",
+        content: "Fixture for school",
+        keywords: [],
+        priority: 1,
+        status: "draft",
+      },
+    },
+  ],
+  ["assistantAdmin:removeContext", { id: recordId }],
+] as const;
+function sendWrite(source: string, params: object, origin = office) {
+  return POST(request({ operation: "write", source, params }, origin, "?operation=write"));
+}
+it.each(writes)("requires current staff approval on every %s command", async (source, params) => {
+  mocks.archivedMutation.mockResolvedValue({ ok: true });
+  expect((await sendWrite(source, params)).status).toBe(200);
+  for (const staff of [
+    null,
+    { clerkUserId: "other", roles: ["admin"], status: "active" },
+    { clerkUserId: "staff", roles: ["admin"], status: "suspended" },
+    { clerkUserId: "staff", roles: [], status: "pending" },
+    { clerkUserId: "staff", roles: ["editor"], status: "active" },
+  ]) {
+    mocks.primary.mockResolvedValue(staff);
+    expect((await sendWrite(source, params)).status).toBe(403);
+  }
+  expect(mocks.archivedMutation).toHaveBeenCalledTimes(1);
+  expect(getFunctionName(mocks.archivedMutation.mock.calls[0][0])).toBe(source);
+  expect(mocks.archivedMutation.mock.calls[0][1]).toEqual(params);
+});
+it("limits admissions staff to admissions updates and rejects unknown commands, extra fields and unsigned requests", async () => {
+  mocks.primary.mockResolvedValue({ clerkUserId: "staff", roles: ["admissions"], status: "active" });
+  mocks.archivedMutation.mockResolvedValue({ ok: true });
+  const args = { type: "admissions", id: recordId, status: "screening" };
+  expect((await sendWrite("admin:updateSubmission", args)).status).toBe(200);
+  for (const type of ["contacts", "eventRegistrations"]) {
+    expect((await sendWrite("admin:updateSubmission", { ...args, type })).status).toBe(403);
+  }
+  expect((await sendWrite("admin:retryJob", { jobId: recordId, type: "admissions" })).status).toBe(400);
+  expect((await sendWrite("admin:retryJob", { jobId: recordId })).status).toBe(403);
+  expect((await sendWrite("admin:manageUser", {})).status).toBe(400);
+  expect((await sendWrite("admin:updateSubmission", args, "https://other.example")).status).toBe(403);
+  mocks.auth.mockResolvedValue({ userId: null });
+  expect((await sendWrite("admin:updateSubmission", args)).status).toBe(401);
+  expect(mocks.archivedMutation).toHaveBeenCalledTimes(1);
+});
+it("fails closed when either staff lookup or the archive fails", async () => {
+  mocks.primary.mockRejectedValueOnce(new Error("unavailable"));
+  const args = { jobId: recordId };
+  expect((await sendWrite("admin:retryJob", args)).status).toBe(503);
+  expect(mocks.archivedMutation).not.toHaveBeenCalled();
+  mocks.archivedMutation.mockRejectedValueOnce(new Error("private fixture"));
+  const response = await sendWrite("admin:retryJob", args);
+  expect(response.status).toBe(503);
+  expect(await response.text()).not.toContain("private fixture");
+  expect(mocks.archivedMutation).toHaveBeenCalledTimes(1);
 });

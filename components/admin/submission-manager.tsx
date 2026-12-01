@@ -1,4 +1,5 @@
 "use client";
+import { useWorkflowMutation } from "./use-workflow-mutation";
 import { useRecordPages, useRecordDetail, archiveRequest, useArchiveRecords } from "./use-record-access";
 
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
@@ -302,7 +303,7 @@ function SubmissionEditor({
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: "error" | "success"; text: string } | null>(null);
   const users = useQuery(adminApi.listActiveAssignees, type === "eventRegistrations" ? "skip" : {});
-  const update = useMutation(adminApi.updateSubmission);
+  const update = useWorkflowMutation(adminApi.updateSubmission);
   const { dialogRef, onDialogKeyDown } = useModalAccessibility<HTMLFormElement>(true, onClose);
   async function submit(event: FormEvent) {
     event.preventDefault();

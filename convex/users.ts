@@ -98,7 +98,7 @@ export const syncCurrent = mutation({
       createdAt: now,
       updatedAt: now,
     });
-    await writeAudit(ctx, null, {
+    await writeAudit(ctx, { _id: id, clerkUserId: identity.subject }, {
       action: "user.synced",
       entityType: "users",
       entityId: id,
