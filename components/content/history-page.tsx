@@ -7,7 +7,7 @@ import { campusPhoto, gatePhoto, type SchoolHistory } from "@/lib/content/school
 const width = "mx-auto w-full max-w-7xl px-5 sm:px-8";
 function Heading({ children }: { children: React.ReactNode }) {
   return (
-    <h2 className="mb-5 font-serif text-3xl font-bold text-[#102f5b] before:mb-2 before:block before:h-0.5 before:w-10 before:bg-[#365d91]">
+    <h2 className="mb-5 text-3xl font-bold text-[#102f5b] before:mb-2 before:block before:h-0.5 before:w-10 before:bg-[#365d91]">
       {children}
     </h2>
   );
@@ -37,9 +37,9 @@ export function HistoryPage({
           <nav aria-label="Breadcrumb" className="mb-7 text-sm text-white/90">
             <Link href="/">Home</Link> / <Link href="/about">About</Link> / History
           </nav>
-          <h1 className="font-serif text-5xl font-bold sm:text-7xl">{h.title}</h1>
+          <h1 className="text-5xl font-bold sm:text-7xl">{h.title}</h1>
           {h.introduction && (
-            <p className="mt-4 max-w-xl font-serif text-xl italic sm:text-2xl">{h.introduction}</p>
+            <p className="mt-4 max-w-xl text-xl sm:text-2xl">{h.introduction}</p>
           )}
           <div className="mt-6 h-1 w-14 bg-white" />
         </div>
@@ -113,7 +113,7 @@ export function HistoryPage({
                 return (
                   <div className="rounded-lg border border-[#d3dfed] p-5 text-center shadow-sm" key={i}>
                     <Icon aria-hidden className="mx-auto mb-3 text-[#214a78]" />
-                    <h3 className="font-serif text-xl font-bold">{x.label}</h3>
+                    <h3 className="text-xl font-bold">{x.label}</h3>
                     <p className="mt-1 text-sm">{x.detail}</p>
                   </div>
                 );
@@ -129,7 +129,7 @@ export function HistoryPage({
                 <li key={i} className="flex items-center gap-4 rounded-lg border border-slate-200 p-4">
                   {photo(x.photo, x.label, "size-20 shrink-0 rounded-md object-cover", "80px")}
                   <div>
-                    <h3 className="font-serif text-lg font-bold">{x.label}</h3>
+                    <h3 className="text-lg font-bold">{x.label}</h3>
                     <p>{x.detail}</p>
                   </div>
                 </li>
