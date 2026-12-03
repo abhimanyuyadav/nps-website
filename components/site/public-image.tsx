@@ -9,7 +9,16 @@ export default function PublicImage(props: ImageProps) {
 export function EditorialImage(
   options: Pick<
     ImageProps,
-    "src" | "alt" | "sizes" | "width" | "height" | "fill" | "className" | "aria-hidden"
+    | "src"
+    | "alt"
+    | "sizes"
+    | "width"
+    | "height"
+    | "fill"
+    | "loading"
+    | "fetchPriority"
+    | "className"
+    | "aria-hidden"
   >,
 ) {
   const { props } = getImageProps(options);

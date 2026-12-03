@@ -1,7 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fetchQuery } from "convex/nextjs";
+import { initialHistory } from "@/lib/content/school-history";
 import { baselineSite } from "@/lib/data/public";
 import { renderPublicPage } from "@/lib/home-document/generated/public.mjs";
 
+vi.mock("convex/nextjs", () => ({ fetchQuery: vi.fn() }));
+afterEach(() => vi.unstubAllEnvs());
 vi.mock("@/lib/data/public", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/data/public")>();
   return { ...actual, getSiteProfile: async () => actual.baselineSite, getCmsPage: async () => null };
@@ -18,6 +22,28 @@ const shell = {
 };
 const parse = (response: { html: string }) => new DOMParser().parseFromString(response.html, "text/html");
 describe("public documents", () => {
+  it("renders the History timeline in HTML with a high-priority banner and valid school facts", async () => {
+    vi.stubEnv("NEXT_PUBLIC_CONVEX_URL", "");
+    const doc = parse(await renderPublicPage({ ...shell, pathname: "/history" }));
+    expect(doc.querySelector("#timeline li")).toBeTruthy();
+    expect(doc.querySelector("article header img")?.getAttribute("fetchpriority")).toBe("high");
+    expect(doc.querySelector("article dl > div > dt + dd")).toBeTruthy();
+    expect(doc.querySelector('[data-school-control="HistoryPrincipals"]')).toBeNull();
+  });
+  it("includes the carousel and its client script only when staff have published principals", async () => {
+    vi.stubEnv("NEXT_PUBLIC_CONVEX_URL", "https://example.convex.cloud");
+    const entries = [{ label: "Sample principal", detail: "Sample term", photo: "" }];
+    vi.mocked(fetchQuery).mockResolvedValueOnce({
+      content: { ...initialHistory, principals: entries },
+      images: [],
+      revision: 1,
+    });
+    const doc = parse(await renderPublicPage({ ...shell, pathname: "/history" }));
+    const control = doc.querySelector('[data-school-control="HistoryPrincipals"]');
+    expect(control?.querySelector("li")?.textContent).toContain("Sample principal");
+    expect(JSON.parse(control!.getAttribute("data-props")!)).toEqual({ entries });
+    expect(doc.querySelector('script[src*="HistoryPrincipals-"]')).toBeTruthy();
+  });
   it("serves a usable contact form and loads the script for that form", async () => {
     const doc = parse(await renderPublicPage({ ...shell, pathname: "/contact" }));
     expect(doc.querySelector("main h1")?.textContent).toBeTruthy();

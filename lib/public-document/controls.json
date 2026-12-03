@@ -1,4 +1,5 @@
 {
+  "HistoryPrincipals": "components/content/history-principals",
   "ContactForm": "components/forms/contact-form",
   "AdmissionsForm": "components/forms/admissions-form",
   "EventRegistrationForm": "components/forms/event-registration-form",

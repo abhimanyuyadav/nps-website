@@ -21,26 +21,41 @@ export function HistoryPage({
 }) {
   const urls = new Map(images.map((i) => [i.id, i.url]));
   const url = (ref: string) => (ref === campusPhoto || ref === gatePhoto ? ref : urls.get(ref));
-  function photo(ref: string, alt: string, classes: string, sizes: string) {
+  function photo(ref: string, alt: string, classes: string, sizes: string, priority = false) {
     const src = url(ref);
     return (
-      src && <EditorialImage src={src} alt={alt} width={960} height={540} sizes={sizes} className={classes} />
+      src && (
+        <EditorialImage
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : undefined}
+          src={src}
+          alt={alt}
+          width={960}
+          height={540}
+          sizes={sizes}
+          className={classes}
+        />
+      )
     );
   }
   const icons = [CalendarDays, MapPin, GraduationCap];
   return (
     <article className="bg-white pb-12 text-[#162c46]">
       <header className="relative isolate overflow-hidden bg-[#0c2c54] text-white">
-        {photo(h.banner, "", "absolute inset-0 -z-20 h-full w-full object-cover object-center", "100vw")}
+        {photo(
+          h.banner,
+          "",
+          "absolute inset-0 -z-20 h-full w-full object-cover object-center",
+          "100vw",
+          true,
+        )}
         <div className="absolute inset-0 -z-10 bg-linear-to-r from-[#071e43] via-[#112f57]/80 to-[#112f57]/20" />
         <div className={width + " py-12 sm:py-20"}>
           <nav aria-label="Breadcrumb" className="mb-7 text-sm text-white/90">
             <Link href="/">Home</Link> / <Link href="/about">About</Link> / History
           </nav>
           <h1 className="text-5xl font-bold sm:text-7xl">{h.title}</h1>
-          {h.introduction && (
-            <p className="mt-4 max-w-xl text-xl sm:text-2xl">{h.introduction}</p>
-          )}
+          {h.introduction && <p className="mt-4 max-w-xl text-xl sm:text-2xl">{h.introduction}</p>}
           <div className="mt-6 h-1 w-14 bg-white" />
         </div>
       </header>
@@ -65,12 +80,12 @@ export function HistoryPage({
               {h.facts.map((x, i) => {
                 const Icon = icons[i % 3];
                 return (
-                  <div key={i} className="flex gap-3">
-                    <Icon className="mt-1 shrink-0 text-[#214a78]" size={22} />
-                    <div>
-                      <dt className="text-sm">{x.label}</dt>
-                      <dd className="mt-0.5 font-bold">{x.detail}</dd>
-                    </div>
+                  <div key={i} className="relative pl-9">
+                    <dt className="text-sm">
+                      <Icon aria-hidden="true" className="absolute top-1 left-0 text-[#214a78]" size={22} />
+                      {x.label}
+                    </dt>
+                    <dd className="mt-0.5 font-bold">{x.detail}</dd>
                   </div>
                 );
               })}
@@ -124,17 +139,7 @@ export function HistoryPage({
         <section>
           <Heading>Former Principals</Heading>
           {h.principals.length ? (
-            <HistoryPrincipals>
-              {h.principals.map((x, i) => (
-                <li key={i} className="flex items-center gap-4 rounded-lg border border-slate-200 p-4">
-                  {photo(x.photo, x.label, "size-20 shrink-0 rounded-md object-cover", "80px")}
-                  <div>
-                    <h3 className="text-lg font-bold">{x.label}</h3>
-                    <p>{x.detail}</p>
-                  </div>
-                </li>
-              ))}
-            </HistoryPrincipals>
+            <HistoryPrincipals entries={h.principals.map((x) => ({ ...x, photo: url(x.photo) ?? "" }))} />
           ) : (
             <Link className="inline-flex items-center gap-2 font-semibold underline" href="/about/leadership">
               Meet the current school leaders <ArrowRight size={16} />
