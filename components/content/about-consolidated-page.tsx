@@ -12,7 +12,7 @@ type AboutSectionCopy = {
 
 const sectionLinks = [
   { label: "Overview", href: "#overview" },
-  { label: "History", href: "#history" },
+  { label: "History", href: "/history" },
   { label: "Mission", href: "#mission" },
   { label: "Vision", href: "#vision" },
 ];
@@ -97,6 +97,7 @@ export function AboutConsolidatedPage({
                 {paragraph}
               </p>
             ))}
+            <Link href="/history" className="mt-4 inline-flex font-bold underline">Explore our history</Link>
           </div>
         </div>
       </section>

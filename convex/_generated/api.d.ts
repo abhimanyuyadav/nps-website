@@ -22,6 +22,8 @@ import type * as copyMaintenance from "../copyMaintenance.js";
 import type * as crons from "../crons.js";
 import type * as formActions from "../formActions.js";
 import type * as forms from "../forms.js";
+import type * as history from "../history.js";
+import type * as lib_historyFields from "../lib/historyFields.js";
 import type * as http from "../http.js";
 import type * as jobs from "../jobs.js";
 import type * as lib_aiRetry from "../lib/aiRetry.js";
@@ -71,6 +73,8 @@ declare const fullApi: ApiFromModules<{
   crons: typeof crons;
   formActions: typeof formActions;
   forms: typeof forms;
+  history: typeof history;
+  "lib/historyFields": typeof lib_historyFields;
   http: typeof http;
   jobs: typeof jobs;
   "lib/aiRetry": typeof lib_aiRetry;

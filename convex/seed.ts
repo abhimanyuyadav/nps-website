@@ -487,7 +487,7 @@ export const baseline = mutation({
       {
         parentId: aboutNavigationId,
         items: [
-          { label: "History", href: "/about#history", location: "header", order: 10 },
+          { label: "History", href: "/history", location: "header", order: 10 },
           {
             label: "Mission & vision",
             href: "/about#mission",

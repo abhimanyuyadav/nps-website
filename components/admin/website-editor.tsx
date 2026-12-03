@@ -85,6 +85,13 @@ export const websiteEditorSections: readonly WebsiteEditorSection[] = [
     icon: School,
     destinations: [
       {
+        label: "Manage school history",
+        description: "Update the timeline, former principals and historical photos.",
+        href: "/admin/history",
+        icon: School,
+        roles: ["admin","publisher"],
+      },
+      {
         label: "Edit About sections",
         description: "Edit the overview, history, mission, and vision shown together on one public page.",
         href: "/admin/pages?section=about",

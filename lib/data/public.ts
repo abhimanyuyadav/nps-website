@@ -652,7 +652,7 @@ export async function getNavigation(
   return asRecords(result).map((item, index) => ({
     id: identifier(item._id ?? item.id, `${location}-${index + 1}`),
     label: text(item.label, "Information"),
-    href: text(item.href, "/"),
+    href: item.href === "/about#history" || item.href === "/about/history" ? "/history" : text(item.href, "/"),
     parentId: optionalText(item.parentId),
     external: item.external === true,
     description: optionalText(item.description),

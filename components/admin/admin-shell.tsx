@@ -123,6 +123,7 @@ export const adminNavigation: NavigationGroup[] = [
     label: "About",
     description: "School identity and people",
     items: [
+      { label: "School history", href: "/admin/history", icon: ScrollText, roles: ["admin", "publisher"], description: "School story, milestones, achievements, former principals and photos", searchTerms: "history timeline archive" },
       {
         label: "Leadership",
         href: "/admin/leadership",

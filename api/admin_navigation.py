@@ -13,6 +13,7 @@ ALIASES = {
     "home-cards": "Edit homepage slides and cards|homepage highlights|home cards|home highlights|मुखपृष्ठका कार्डहरू|मुखपृष्ठ कार्ड",
     "pages": "website pages|page editor|वेबसाइटका पृष्ठहरू|वेबसाइट पृष्ठ",
     "navigation": "Edit navigation menus|footer menu|main menu|navigation menus|navigation|menu|menus|मेनु|मेनुहरू",
+    "history": "School history|history|history page|school history|इतिहास|former principals|historical gallery|school timeline",
     "leadership": "Manage leadership profiles|leadership|school leaders|नेतृत्व|विद्यालय नेतृत्व",
     "testimonials": "Edit comments from the school community|testimonials|testimonial|प्रतिक्रिया|प्रशंसापत्र",
     "programs": "Manage programmes|programmes|programs|academic program|academic programmes|शैक्षिक कार्यक्रम",

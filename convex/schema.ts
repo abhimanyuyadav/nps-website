@@ -1,3 +1,4 @@
+import { historyContent } from "./lib/historyFields";
 import { field as schoolField, formState } from "./lib/schoolFormFields";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
@@ -116,6 +117,7 @@ const workflowStatusValidator = v.union(
 );
 
 export default defineSchema({
+  schoolHistory: defineTable({ content: historyContent, images: v.array(v.object({id: v.id("_storage"),url:v.string()})), revision:v.number() }),
   schoolForms: defineTable({
     title: v.string(),
     description: v.string(),

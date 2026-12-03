@@ -183,7 +183,7 @@ describe("baseline seed", () => {
         .filter((item) => item.parentId === about?._id && item.visible)
         .map(({ label, href }) => ({ label, href })),
     ).toEqual([
-      { label: "History", href: "/about#history" },
+      { label: "History", href: "/history" },
       { label: "Mission & vision", href: "/about#mission" },
       { label: "Leadership", href: "/about/leadership" },
     ]);

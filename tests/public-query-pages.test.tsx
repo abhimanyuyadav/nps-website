@@ -123,8 +123,9 @@ it("keeps a school menu filter when search rewrites an old department link", asy
 });
 
 it.each([
-  ["/about/history/?lang=ne", "/about?lang=ne#history"],
-  ["/about/history#timeline", "/about#timeline"],
+  ["/about/history/?lang=ne", "/history?lang=ne"],
+  ["/about/history#timeline", "/history#timeline"],
+  ["/about#history", "/history"],
   ["/academics/downloads/", "/downloads"],
   ["/academics/faculty", "/departments"],
   ["/events?year=2026#late", "/events?year=2026#late"],

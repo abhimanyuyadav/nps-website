@@ -6,7 +6,7 @@ import { getCmsPage } from "@/lib/data/public";
 import { contentMetadata } from "@/lib/content/public-metadata";
 
 const mergedSections: Record<string, string> = {
-  history: "/about#history",
+  history: "/history",
   "mission-vision": "/about#mission",
 };
 

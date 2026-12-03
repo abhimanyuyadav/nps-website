@@ -1,6 +1,6 @@
 const legacyPublicPaths: Record<string, string> = {
   "/about/overview": "/about",
-  "/about/history": "/about#history",
+  "/about/history": "/history",
   "/about/mission-vision": "/about#mission",
   "/academics/overview": "/academics",
   "/academics/primary": "/academics#primary",
@@ -23,6 +23,7 @@ export function canonicalPublicHref(href: string): string {
   if (!href.startsWith("/") || href.startsWith("//")) return href;
   const [, path, query, fragment] = /^([^?#]*)(\?[^#]*)?(#.*)?$/s.exec(href)!;
   const pathname = path.length > 1 ? path.replace(/\/$/, "") : path;
+  if (pathname === "/about" && fragment === "#history") return "/history" + (query ?? "");
   const department = pathname.match(/^\/academics\/departments\/([^/]+)$/);
   const destination = department
     ? `/departments/${department[1]}`

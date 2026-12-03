@@ -10,7 +10,7 @@ SITE = "https://nepalpoliceschool.vercel.app"
 ROUTES = {
     "/": "Home|homepage|home page|school website|गृहपृष्ठ",
     "/about": "About the school|about|about/overview",
-    "/about#history": "School history|history|about/history",
+    "/history": "School history|history|about/history|इतिहास",
     "/about#mission": "Mission and vision|mission|vision|about/mission-vision",
     "/about/leadership": "School leadership|leadership|leaders",
     "/about/testimonials": "Testimonials",

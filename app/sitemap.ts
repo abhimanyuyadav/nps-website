@@ -9,6 +9,7 @@ export const revalidate = 3600;
 const routes = [
   "",
   "/about",
+  "/history",
   "/about/leadership",
   "/about/testimonials",
   "/academics",

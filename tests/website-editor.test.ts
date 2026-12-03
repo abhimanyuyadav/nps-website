@@ -24,6 +24,7 @@ describe("website editor section map", () => {
 
   it("shows administrators every website-management destination", () => {
     const hrefs = destinationsFor("admin").map((destination) => destination.href);
+    expect(hrefs).toContain("/admin/history");
     expect(hrefs).toContain("/admin/pages?section=about");
     expect(hrefs).toContain("/admin/pages?section=academics");
     expect(hrefs).toContain("/admin/pages?section=campus-life");

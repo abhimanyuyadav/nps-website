@@ -46,6 +46,7 @@ class AdminNavigationTests(unittest.TestCase):
             ("शिक्षकको फोन नम्बर", ["teachers"]),
             ("open campus life", ["campus-life"]),
             ("open school life", ["campus-life"]),
+            ("edit school history", ["history"]),
             ("edit homepage hero image", ["home-cards-hero"]),
             ("open the editor", ["website"]),
             ("open event registrations", ["registrations"]),

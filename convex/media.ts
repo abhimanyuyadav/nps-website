@@ -132,6 +132,8 @@ async function findStorageReference(
   storageId: any,
   mediaUrl?: string,
 ) {
+  const history = await ctx.db.query("schoolHistory").unique();
+  if (history?.images.some(image => image.id === storageId)) return { table: "schoolHistory", id: history._id };
   const idChecks: Array<[string, string, string, unknown]> = [
     ["siteSettings", "by_logo_id", "logoId", storageId],
     ["siteSettings", "by_favicon_id", "faviconId", storageId],
