@@ -17,7 +17,8 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState, Suspense, type FormEvent, type ReactNode } from "react";
 import {
   editorDateValue,
   editorRecordValue,
@@ -856,11 +857,13 @@ export function AdminCollectionScreen({
 }) {
   return (
     <AdminFeatureGate requiredRoles={ADMIN_ACCESS_ROLES.content}>
-      <CollectionManager
-        key={`${definition.type}:${definition.subtype?.value ?? ""}:${initialSearch}`}
-        definition={definition}
-        initialSearch={initialSearch}
-      />
+      <Suspense fallback={<LoadingPanel label="Loading editor" />}>
+        <CollectionManager
+          key={`${definition.type}:${definition.subtype?.value ?? ""}:${initialSearch}`}
+          definition={definition}
+          initialSearch={initialSearch}
+        />
+      </Suspense>
     </AdminFeatureGate>
   );
 }
@@ -872,6 +875,13 @@ function CollectionManager({
   definition: CollectionDefinition;
   initialSearch: string;
 }) {
+  const params = useSearchParams();
+  const requested =
+    params?.get("photo") ??
+    (definition.subtype && ["facilities", "homeHighlights"].includes(definition.type) ? "imageId" : null);
+  const photoField = definition.fields.find(
+    (field) => field.key === requested && field.type === "media" && field.mediaKind === "image",
+  );
   const viewer = useQuery(usersApi.current, {});
   const [filter, setFilter] = useState<"all" | PublicationStatus>("all");
   const [search, setSearch] = useState(initialSearch);
@@ -904,6 +914,9 @@ function CollectionManager({
     const term = search.trim().toLowerCase();
     const subtype = definition.subtype;
     const scoped = subtype ? results.filter((item) => item[subtype.field] === subtype.value) : results;
+    if (photoField && definition.type === "pages" && initialSearch && term === initialSearch) {
+      return scoped.filter((item) => item.slug === initialSearch);
+    }
     if (!term) return scoped;
     return scoped.filter((item) =>
       [item.title, item.name, item.question, item.category, item.slug].some((value) =>
@@ -912,7 +925,7 @@ function CollectionManager({
           .includes(term),
       ),
     );
-  }, [results, search, definition.subtype]);
+  }, [results, search, definition.subtype, definition.type, initialSearch, photoField]);
 
   function defaultValues() {
     return Object.fromEntries(
@@ -1054,6 +1067,11 @@ function CollectionManager({
 
   return (
     <section>
+      {photoField && (
+        <p className="mb-3 text-sm text-slate-600">
+          Choose the entry you want to edit. Its photo field will open in the editor.
+        </p>
+      )}
       <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center">
         <label className="relative flex-1">
           <span className="sr-only">Search {definition.title}</span>
@@ -1227,6 +1245,7 @@ function CollectionManager({
 
       {editorOpen && (
         <EditorModal
+          photoField={photoField?.key}
           definition={definition}
           editing={editing}
           values={values}
@@ -1265,6 +1284,7 @@ function CollectionManager({
 }
 
 function EditorModal({
+  photoField,
   definition,
   editing,
   values,
@@ -1274,6 +1294,7 @@ function EditorModal({
   onClose,
   onSubmit,
 }: {
+  photoField?: string;
   definition: CollectionDefinition;
   editing: AdminRecord | null;
   values: Record<string, string | boolean>;
@@ -1284,6 +1305,17 @@ function EditorModal({
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
   const { dialogRef, onDialogKeyDown } = useModalAccessibility<HTMLFormElement>(true, onClose);
+  useEffect(() => {
+    if (!photoField) return;
+    const frame = window.requestAnimationFrame(() => {
+      const target = Array.from(
+        dialogRef.current?.querySelectorAll<HTMLElement>("[data-photo-field]") ?? [],
+      ).find((element) => element.dataset.photoField === photoField);
+      target?.focus();
+      target?.scrollIntoView?.({ block: "center" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [dialogRef, photoField]);
   const savePresentation = editorSavePresentation(editing, definition.singular);
   const simpleFormLabels = definition.type === "departments" || definition.type === "teachers";
   const mainFields = definition.fields.filter((field) => !isAdvancedEditorField(field));
@@ -1555,7 +1587,11 @@ export function MediaEditorControl({
     fallbackAlt;
   const Icon = field.mediaKind === "image" ? ImageIcon : File;
   return (
-    <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 sm:col-span-2">
+    <div
+      data-photo-field={field.key}
+      tabIndex={-1}
+      className="rounded-xl border border-slate-200 bg-slate-50 p-4 sm:col-span-2"
+    >
       <div className="flex items-start gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sky-100 text-sky-800">
           <Icon size={18} />

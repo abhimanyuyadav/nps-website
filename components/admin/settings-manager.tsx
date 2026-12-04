@@ -1,4 +1,5 @@
 "use client";
+import { scrollToLinkedEditor } from "@/lib/admin/editor-anchor";
 
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { useClerk, useUser } from "@clerk/nextjs";
@@ -356,6 +357,7 @@ function BrandMediaFields({
   return (
     <div className="grid gap-5 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:col-span-2 sm:grid-cols-2">
       <MediaField
+        id="school-logo"
         label="Logo at the top of the website"
         value={form.logoId}
         url={form.logoUrl}
@@ -364,6 +366,7 @@ function BrandMediaFields({
         setUrl={(value) => set("logoUrl", value)}
       />
       <MediaField
+        id="site-favicon"
         label="Small icon in the browser tab"
         value={form.faviconId}
         url={form.faviconUrl}
@@ -386,6 +389,7 @@ function BrandMediaFields({
 }
 
 function MediaField({
+  id,
   label,
   value,
   url,
@@ -393,6 +397,7 @@ function MediaField({
   setValue,
   setUrl,
 }: {
+  id: string;
   label: string;
   value: string;
   url: string;
@@ -401,7 +406,7 @@ function MediaField({
   setUrl: (value: string) => void;
 }) {
   return (
-    <div>
+    <div ref={scrollToLinkedEditor} id={id} className="scroll-mt-24">
       <label className="block text-sm font-bold">
         {label} from Media
         <select value={value} onChange={(event) => setValue(event.target.value)} className={inputClass}>
@@ -451,6 +456,7 @@ function SettingsSection({
   }, [id]);
   return (
     <section
+      ref={scrollToLinkedEditor}
       id={id}
       className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
     >

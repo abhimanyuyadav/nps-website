@@ -1,4 +1,5 @@
 "use client";
+import { scrollToLinkedEditor } from "@/lib/admin/editor-anchor";
 import { useRecordPages } from "./use-record-access";
 
 import Link from "next/link";
@@ -105,7 +106,7 @@ function BannerEditor({ section }: { section: "departments" | "campus-life" }) {
 
   return (
     <section
-      id={schoolLife ? "school-life-photo" : "department-photo"}
+      ref={scrollToLinkedEditor} id={schoolLife ? "school-life-photo" : "department-photo"}
       className="mb-6 scroll-mt-24 space-y-4 rounded-2xl border border-slate-200 bg-white p-5"
     >
       <h2 className="text-lg font-black">

@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { api } from "@/convex/_generated/api";
@@ -101,6 +102,24 @@ function Editor({ saved }: { saved: Saved }) {
     set((current) => ({ ...current, [key]: value }));
     say("");
   }
+  const [expandedEntry, setExpandedEntry] = useState<number | null>(0);
+  const section = useSearchParams()?.get("section") ?? "story";
+  const selected =
+    section === "journey" ? "milestones" : (historyGroups.find((group) => group === section) ?? "story");
+  function selectSection(next: string, row: number = 0) {
+    setExpandedEntry(row);
+    const url = new URL(window.location.href);
+    url.searchParams.set("section", next);
+    window.history.pushState(null, "", url);
+  }
+  function photoEditor(key: "banner" | "beginningPhoto" | "journeyPhoto", label: string, target: string) {
+    return (
+      <details key={key} open={section === target || undefined}>
+        <summary className="cursor-pointer font-semibold">{label}</summary>
+        <Photo label={label} value={h[key]} change={(v) => patch(key, v)} setBusy={setBusy} />
+      </details>
+    );
+  }
   function field(key: "title" | "introduction" | "story", label: string, max: number) {
     return (
       <label className="block font-semibold">
@@ -138,6 +157,20 @@ function Editor({ saved }: { saved: Saved }) {
       className="space-y-5"
       onSubmit={async (e) => {
         e.preventDefault();
+        if (!h.title.trim()) {
+          selectSection("story");
+          say("Enter the page title before publishing.");
+          return;
+        }
+        const incomplete = historyGroups.find((group) => h[group].some((entry) => !entry.label.trim()));
+        if (incomplete) {
+          selectSection(
+            incomplete,
+            h[incomplete].findIndex((entry) => !entry.label.trim()),
+          );
+          say("Complete the entry in " + sections[incomplete][0] + " before publishing.");
+          return;
+        }
         setBusy(true);
         say("");
         try {
@@ -155,107 +188,132 @@ function Editor({ saved }: { saved: Saved }) {
       }}
     >
       <fieldset disabled={busy} className="min-w-0 space-y-5">
-        <section className={panel}>
-          <h2 className="text-xl font-bold">Opening banner and school story</h2>
-          {field("title", "Page title", 120)}
-          {field("introduction", "Short introduction", 450)}
-          {field("story", "The beginning", 7000)}
-          {(
-            [
-              ["banner", "Banner photo"],
-              ["beginningPhoto", "Photo beside the school story"],
-              ["journeyPhoto", "Photo beside the timeline"],
-            ] as const
-          ).map(([key, label]) => (
-            <details key={key}>
-              <summary className="cursor-pointer font-semibold">{label}</summary>
-              <Photo label={label} value={h[key]} change={(v) => patch(key, v)} setBusy={setBusy} />
-            </details>
-          ))}
-        </section>
-        {historyGroups.map((group) => (
-          <section className={panel} key={group}>
-            <h2 className="text-xl font-bold">{sections[group][0]}</h2>
-            {h[group].map((item, i) => (
-              <div key={i} className="space-y-3 rounded-lg border p-4">
-                <label className="block font-semibold">
-                  {sections[group][1]}
-                  <input
-                    className={inputClass}
-                    required
-                    maxLength={160}
-                    value={item.label}
-                    onChange={(e) => rowChange(group, i, { label: e.target.value })}
-                  />
-                </label>
-                <label className="block">
-                  {sections[group][2]}
-                  <textarea
-                    className={inputClass}
-                    rows={2}
-                    maxLength={800}
-                    value={item.detail}
-                    onChange={(e) => rowChange(group, i, { detail: e.target.value })}
-                  />
-                </label>
-                {(group === "principals" || group === "gallery") && (
-                  <Photo
-                    label={group === "gallery" ? "Gallery photo" : "Portrait (optional)"}
-                    value={item.photo}
-                    change={(v) => rowChange(group, i, { photo: v })}
-                    setBusy={setBusy}
-                  />
-                )}
-                <div className="flex flex-wrap gap-3">
-                  {[-1, 1].map((step) => (
-                    <button
-                      type="button"
-                      className={secondaryButtonClass}
-                      key={step}
-                      disabled={!h[group][i + step]}
-                      onClick={() => {
-                        const next = [...h[group]];
-                        [next[i], next[i + step]] = [next[i + step], next[i]];
-                        patch(group, next);
-                      }}
-                    >
-                      Move {step < 0 ? "up" : "down"}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    className={secondaryButtonClass}
-                    onClick={() =>
-                      patch(
-                        group,
-                        h[group].filter((_, j) => j !== i),
-                      )
-                    }
-                  >
-                    Remove entry
-                  </button>
-                </div>
-              </div>
-            ))}
+        <nav aria-label="History sections" className="flex flex-wrap gap-2">
+          {(["story", ...historyGroups] as const).map((key) => (
             <button
               type="button"
-              className={secondaryButtonClass}
-              disabled={h[group].length >= 30}
-              onClick={() => patch(group, [...h[group], { label: "", detail: "", photo: "" }])}
+              key={key}
+              aria-pressed={selected === key}
+              className={selected === key ? primaryButtonClass : secondaryButtonClass}
+              onClick={() => selectSection(key)}
             >
-              Add{" "}
-              {
-                {
-                  facts: "fact",
-                  milestones: "milestone",
-                  achievements: "achievement",
-                  principals: "former principal",
-                  gallery: "photo",
-                }[group]
-              }
+              {key === "story" ? "Opening banner and school story" : sections[key][0]}
             </button>
+          ))}
+        </nav>
+        {selected === "story" && (
+          <section className={panel}>
+            <h2 className="text-xl font-bold">Opening banner and school story</h2>
+            {field("title", "Page title", 120)}
+            {field("introduction", "Short introduction", 450)}
+            {field("story", "The beginning", 7000)}
+            {photoEditor("banner", "Banner photo", "banner")}
+            {photoEditor("beginningPhoto", "Photo beside the school story", "beginning")}
           </section>
-        ))}
+        )}
+        {historyGroups
+          .filter((group) => group === selected)
+          .map((group) => (
+            <section className={panel} key={group}>
+              <h2 className="text-xl font-bold">{sections[group][0]}</h2>
+              {group === "milestones" && photoEditor("journeyPhoto", "Photo beside the timeline", "journey")}
+              {h[group].map((item, i) => (
+                <div key={i} className="space-y-3 rounded-lg border p-4">
+                  <button
+                    type="button"
+                    className="block w-full text-left font-semibold"
+                    aria-expanded={expandedEntry === i}
+                    onClick={() => setExpandedEntry(expandedEntry === i ? null : i)}
+                  >
+                    {item.label || sections[group][1]}{" "}
+                    <span aria-hidden="true">{expandedEntry === i ? "▴" : "▾"}</span>
+                  </button>
+                  {expandedEntry === i && (
+                    <div className="space-y-3">
+                      <label className="block font-semibold">
+                        {sections[group][1]}
+                        <input
+                          className={inputClass}
+                          required
+                          maxLength={160}
+                          value={item.label}
+                          onChange={(e) => rowChange(group, i, { label: e.target.value })}
+                        />
+                      </label>
+                      <label className="block">
+                        {sections[group][2]}
+                        <textarea
+                          className={inputClass}
+                          rows={2}
+                          maxLength={800}
+                          value={item.detail}
+                          onChange={(e) => rowChange(group, i, { detail: e.target.value })}
+                        />
+                      </label>
+                      {(group === "principals" || group === "gallery") && (
+                        <Photo
+                          label={group === "gallery" ? "Gallery photo" : "Portrait (optional)"}
+                          value={item.photo}
+                          change={(v) => rowChange(group, i, { photo: v })}
+                          setBusy={setBusy}
+                        />
+                      )}
+                      <div className="flex flex-wrap gap-3">
+                        {[-1, 1].map((step) => (
+                          <button
+                            type="button"
+                            className={secondaryButtonClass}
+                            key={step}
+                            disabled={!h[group][i + step]}
+                            onClick={() => {
+                              const next = [...h[group]];
+                              [next[i], next[i + step]] = [next[i + step], next[i]];
+                              patch(group, next);
+                              setExpandedEntry(i + step);
+                            }}
+                          >
+                            Move {step < 0 ? "up" : "down"}
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          className={secondaryButtonClass}
+                          onClick={() =>
+                            patch(
+                              group,
+                              h[group].filter((_, j) => j !== i),
+                            )
+                          }
+                        >
+                          Remove entry
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+              <button
+                type="button"
+                className={secondaryButtonClass}
+                disabled={h[group].length >= 30}
+                onClick={() => {
+                  setExpandedEntry(h[group].length);
+                  patch(group, [...h[group], { label: "", detail: "", photo: "" }]);
+                }}
+              >
+                Add{" "}
+                {
+                  {
+                    facts: "fact",
+                    milestones: "milestone",
+                    achievements: "achievement",
+                    principals: "former principal",
+                    gallery: "photo",
+                  }[group]
+                }
+              </button>
+            </section>
+          ))}
         <button className={primaryButtonClass}>Publish history page</button>
       </fieldset>
       <p role="status">{busy ? "Saving…" : message}</p>
@@ -280,7 +338,9 @@ function Workspace() {
 export function HistoryManager() {
   return (
     <AdminFeatureGate requiredRoles={["admin", "publisher"]}>
-      <Workspace />
+      <Suspense fallback={<p>Loading history…</p>}>
+        <Workspace />
+      </Suspense>
     </AdminFeatureGate>
   );
 }

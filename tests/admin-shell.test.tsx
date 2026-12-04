@@ -110,7 +110,6 @@ describe("administration sidebar", () => {
     expect(primaryAdminNavigation[0].items.map((item) => item.label)).toEqual([
       "Dashboard",
       "Edit website",
-      "Facilities",
     ]);
     expect(primaryAdminNavigation.flatMap((group) => group.items).map((item) => item.href)).toEqual(
       expect.arrayContaining([

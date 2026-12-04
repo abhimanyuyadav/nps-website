@@ -1,4 +1,5 @@
 "use client";
+import { scrollToLinkedEditor } from "@/lib/admin/editor-anchor";
 import { useRecordPages } from "./use-record-access";
 
 import { useMutation, usePaginatedQuery } from "convex/react";
@@ -177,7 +178,7 @@ function GalleryItemsData() {
   }
 
   return (
-    <section className="mt-10 border-t border-slate-200 pt-9">
+    <section ref={scrollToLinkedEditor} id="gallery-items" className="scroll-mt-24 mt-10 border-t border-slate-200 pt-9">
       <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="text-[10px] font-extrabold tracking-[.17em] text-sky-700 uppercase">Album contents</p>

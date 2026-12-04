@@ -46,6 +46,8 @@ import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 
 import { ADMIN_ACCESS_ROLES, type AdminRole } from "@/lib/admin/authorization";
 import { clerkConfigured, convexConfigured } from "./admin-gate";
 import { AdminSessionSync } from "./admin-session-sync";
+import { matchesEditorSearch } from "@/lib/admin/editor-search";
+import editors from "@/api/admin-editor-targets.json";
 import { AskAdmin } from "./ask-admin";
 import { usersApi } from "./convex-api";
 
@@ -380,7 +382,7 @@ export const primaryAdminNavigation: NavigationGroup[] = [
   {
     label: "Start",
     description: "Overview and website editing",
-    items: navigationItems("/admin", "/admin/website", "/admin/facilities"),
+    items: navigationItems("/admin", "/admin/website"),
   },
   {
     label: "Publish",
@@ -702,7 +704,16 @@ function NavigationLinks({
     return [activeGroup?.label ?? "Start"];
   });
   const normalizedQuery = query.trim().toLocaleLowerCase("en-US");
-  const baseGroups = normalizedQuery ? adminNavigation : primaryAdminNavigation;
+  const baseGroups = normalizedQuery ? adminNavigation.map((group) => ({
+    ...group,
+    items: group.items.flatMap((item) => [item, ...editors
+      .filter((editor) => editor.href.split(/[?#]/, 1)[0] === item.href)
+      .map((editor) => ({
+        ...item, href: editor.href, label: editor.label, description: item.label,
+        roles: item.roles.filter((role) => !editor.roles || editor.roles.includes(role)),
+        searchTerms: editor.aliases.join(" "),
+      }))]),
+  })) : primaryAdminNavigation;
   const activeLocation = currentNavigationLocation(pathname);
   const activeIsInBase = baseGroups.some((group) =>
     group.items.some((item) => isAdminNavigationItemActive(pathname, item.href)),
@@ -730,20 +741,13 @@ function NavigationLinks({
     if (!normalizedQuery) return [group];
     if (group.label.toLocaleLowerCase("en-US").includes(normalizedQuery)) return [group];
     const items = group.items.filter((item) =>
-      [item.label, item.description, item.searchTerms ?? ""]
-        .join(" ")
-        .toLocaleLowerCase("en-US")
-        .includes(normalizedQuery),
+      matchesEditorSearch(normalizedQuery, item.label, item.description, item.searchTerms ?? ""),
     );
     return items.length ? [{ ...group, items }] : [];
   });
-  const activeGroupLabel = roleVisibleGroups.find((group) =>
-    group.items.some((item) => isAdminNavigationItemActive(pathname, item.href)),
-  )?.label;
-
   function toggleGroup(label: string) {
     setExpandedGroups((current) =>
-      current.includes(label) ? current.filter((item) => item !== label) : [...current, label],
+      current.includes(label) ? [] : [label],
     );
   }
 
@@ -782,8 +786,7 @@ function NavigationLinks({
           const groupId = `admin-navigation-group-${groupIndex}`;
           const expanded =
             Boolean(normalizedQuery) ||
-            expandedGroups.includes(group.label) ||
-            activeGroupLabel === group.label;
+            expandedGroups.includes(group.label) || group.label === "Current editor";
           return (
             <section
               key={group.label}

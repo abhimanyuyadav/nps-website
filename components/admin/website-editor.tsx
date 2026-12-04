@@ -1,5 +1,7 @@
 "use client";
 
+import { matchesEditorSearch } from "@/lib/admin/editor-search";
+import editors from "@/api/admin-editor-targets.json";
 import { useQuery } from "convex/react";
 import {
   ArrowRight,
@@ -35,6 +37,7 @@ import { AdminFeatureGate } from "./admin-gate";
 import { usersApi } from "./convex-api";
 
 type WebsiteEditorDestination = {
+  searchTerms?: string;
   label: string;
   description: string;
   href: string;
@@ -61,6 +64,34 @@ export const websiteEditorSections: readonly WebsiteEditorSection[] = [
     publicHref: "/",
     icon: Home,
     destinations: [
+      {
+        label: "Homepage management portraits",
+        description: "The same portraits appear in Leadership.",
+        href: editors.find((item) => item.key === "leadership-record-photo")!.href,
+        icon: Images,
+        roles: contentRoles,
+      },
+      {
+        label: "Homepage alumni photos",
+        description: "Choose the community comment whose photo appears on the homepage.",
+        href: editors.find((item) => item.key === "testimonials-record-photo")!.href,
+        icon: Images,
+        roles: contentRoles,
+      },
+      {
+        label: "Homepage gallery previews",
+        description: "Choose an album to edit its cover in the gallery and on the homepage.",
+        href: editors.find((item) => item.key === "gallery-record-photo")!.href,
+        icon: Images,
+        roles: contentRoles,
+      },
+      {
+        label: "Homepage news photos",
+        description: "Choose the news story whose photo appears on the homepage.",
+        href: editors.find((item) => item.key === "news-record-photo")!.href,
+        icon: Images,
+        roles: contentRoles,
+      },
       {
         label: "Edit homepage words and images",
         description: "Edit headings, messages, photos, and links.",
@@ -89,7 +120,7 @@ export const websiteEditorSections: readonly WebsiteEditorSection[] = [
         description: "Update the timeline, former principals and historical photos.",
         href: "/admin/history",
         icon: School,
-        roles: ["admin","publisher"],
+        roles: ["admin", "publisher"],
       },
       {
         label: "Edit About sections",
@@ -229,6 +260,13 @@ export const websiteEditorSections: readonly WebsiteEditorSection[] = [
     icon: Newspaper,
     destinations: [
       {
+        label: "Student articles",
+        description: "Review articles and edit their published covers.",
+        href: "/admin/articles",
+        icon: Newspaper,
+        roles: ADMIN_ACCESS_ROLES.adminOnly,
+      },
+      {
         label: "Publish news",
         description: "Draft, review, schedule, and publish official school stories.",
         href: "/admin/news",
@@ -266,6 +304,13 @@ export const websiteEditorSections: readonly WebsiteEditorSection[] = [
     icon: Waypoints,
     destinations: [
       {
+        label: "All website pages",
+        description: "Choose a page to edit its text and banner.",
+        href: "/admin/pages",
+        icon: PanelsTopLeft,
+        roles: contentRoles,
+      },
+      {
         label: "Edit navigation menus",
         description: "Arrange header, footer, and utility navigation.",
         href: "/admin/navigation",
@@ -292,9 +337,24 @@ export const websiteEditorSections: readonly WebsiteEditorSection[] = [
 
 export function websiteEditorSectionsForRoles(roles: readonly string[]): WebsiteEditorSection[] {
   return websiteEditorSections.flatMap((section) => {
-    const destinations = section.destinations.filter((destination) =>
-      hasAdminAccess(roles, destination.roles),
-    );
+    const parents = section.destinations.filter((dest) => hasAdminAccess(roles, dest.roles));
+    const destinations = [...parents];
+    for (const editor of editors) {
+      const base = editor.href.split(/[?#]/, 1)[0];
+      if (section.key === "sitewide" && base === "/admin/pages" && editor.href.includes("section=")) continue;
+      const parent = parents.find(
+        (dest) => dest.href === base || dest.href === editor.href.split("#")[0].split("&")[0],
+      );
+      if (!parent || (editor.roles && !editor.roles.some((role) => roles.includes(role)))) continue;
+      if (destinations.some((dest) => dest.href === editor.href)) continue;
+      destinations.push({
+        ...parent,
+        label: editor.label,
+        href: editor.href,
+        description: parent.label,
+        searchTerms: editor.aliases.join(" "),
+      });
+    }
     return destinations.length ? [{ ...section, destinations }] : [];
   });
 }
@@ -312,18 +372,16 @@ export function filterWebsiteEditorSections(
     const destinations = sectionMatches
       ? [...section.destinations]
       : section.destinations.filter((destination) =>
-          `${destination.label} ${destination.description}`.toLocaleLowerCase("en-US").includes(term),
+          matchesEditorSearch(
+            term,
+            destination.label,
+            destination.description,
+            destination.searchTerms ?? "",
+          ),
         );
     return destinations.length ? [{ ...section, destinations }] : [];
   });
 }
-
-const editingSteps = [
-  ["1", "Choose an area", "Start with the page visitors can see."],
-  ["2", "Open its editor", "The form for that section opens."],
-  ["3", "Save your changes", "Draft content stays private until published."],
-  ["4", "Review it live", "Open the public page and confirm the result."],
-] as const;
 
 export function WebsiteEditor() {
   return (
@@ -374,19 +432,6 @@ function WebsiteEditorForCurrentUser() {
             {sections.length} sections available
           </span>
         </div>
-        <ol className="mt-6 grid gap-3 border-t border-white/10 pt-5 sm:grid-cols-2 xl:grid-cols-4">
-          {editingSteps.map(([number, title, description]) => (
-            <li key={number} className="flex gap-3 rounded-xl bg-white/6 p-3.5">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-sky-400/20 text-xs font-black text-sky-200">
-                {number}
-              </span>
-              <span>
-                <b className="block text-sm text-white">{title}</b>
-                <span className="mt-1 block text-xs leading-5 text-slate-300">{description}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
       </section>
 
       <section
@@ -447,12 +492,14 @@ function WebsiteEditorForCurrentUser() {
           {filteredSections.map((section) => {
             const SectionIcon = section.icon;
             return (
-              <section
-                key={section.key}
+              <details
+                key={section.key + (query.trim() ? "-search" : "")}
+                name={query.trim() ? undefined : "website-areas"}
+                open={query.trim() ? true : undefined}
                 aria-labelledby={`website-section-${section.key}`}
                 className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
               >
-                <div className="border-b border-slate-100 bg-gradient-to-br from-sky-50/90 to-white p-5 sm:p-6">
+                <summary className="cursor-pointer border-b border-slate-100 bg-gradient-to-br from-sky-50/90 to-white p-5 sm:p-6">
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex min-w-0 items-start gap-3.5">
                       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sky-100 text-sky-800">
@@ -468,17 +515,20 @@ function WebsiteEditorForCurrentUser() {
                         <p className="mt-1 text-sm leading-6 text-slate-600">{section.description}</p>
                       </div>
                     </div>
-                    <Link
-                      href={section.publicHref}
-                      aria-label={`View ${section.title} on the public website`}
-                      className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 shadow-sm transition hover:border-sky-200 hover:text-sky-800 focus:ring-2 focus:ring-sky-400 focus:outline-none"
-                    >
-                      View page
-                      <ExternalLink size={16} aria-hidden="true" />
-                    </Link>
+                    <ArrowRight size={18} aria-hidden="true" />
                   </div>
+                </summary>
+                <div className="px-4 pt-3">
+                  {" "}
+                  <Link
+                    href={section.publicHref}
+                    aria-label={`View ${section.title} on the public website`}
+                    className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 shadow-sm transition hover:border-sky-200 hover:text-sky-800 focus:ring-2 focus:ring-sky-400 focus:outline-none"
+                  >
+                    View page
+                    <ExternalLink size={16} aria-hidden="true" />
+                  </Link>
                 </div>
-
                 <div className="flex-1 divide-y divide-slate-100 px-2 py-2">
                   {section.destinations.map((destination) => {
                     const DestinationIcon = destination.icon;
@@ -506,7 +556,7 @@ function WebsiteEditorForCurrentUser() {
                     );
                   })}
                 </div>
-              </section>
+              </details>
             );
           })}
         </div>

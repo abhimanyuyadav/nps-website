@@ -13,7 +13,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useRef, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArticleTextEditor } from "./article-text-editor";
 import { ArticleCoverField, useArticleCover } from "@/components/forms/article-cover-field";
@@ -39,16 +39,16 @@ import { useModalAccessibility } from "./use-modal-accessibility";
 
 const statuses: ModeratedStudentArticleStatus[] = ["submitted", "published", "rejected", "archived"];
 
-export function ArticleReviewManager() {
+export function ArticleReviewManager({ coverMode = false }: { coverMode?: boolean }) {
   return (
     <AdminFeatureGate requiredRoles={ADMIN_ACCESS_ROLES.adminOnly}>
-      <ArticleReviewData />
+      <ArticleReviewData coverMode={coverMode} />
     </AdminFeatureGate>
   );
 }
 
-function ArticleReviewData() {
-  const [filter, setFilter] = useState<ModeratedStudentArticleStatus>("submitted");
+function ArticleReviewData({ coverMode }: { coverMode: boolean }) {
+  const [filter, setFilter] = useState<ModeratedStudentArticleStatus>(coverMode ? "published" : "submitted");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ kind: "error" | "success"; text: string } | null>(null);
@@ -63,7 +63,10 @@ function ArticleReviewData() {
       initialNumItems: 40,
     },
   );
-  const selectedArticle = useRecordDetail(articleAdminApi.getArticle, selectedId ? { id: selectedId } : "skip");
+  const selectedArticle = useRecordDetail(
+    articleAdminApi.getArticle,
+    selectedId ? { id: selectedId } : "skip",
+  );
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return results;
@@ -78,6 +81,9 @@ function ArticleReviewData() {
 
   return (
     <section>
+      {coverMode && (
+        <p className="mb-3 text-sm text-slate-600">Choose the article whose cover you want to edit.</p>
+      )}
       {feedback ? (
         <div className="mb-5">
           <Feedback kind={feedback.kind}>{feedback.text}</Feedback>
@@ -216,6 +222,7 @@ function ArticleReviewData() {
       ) : null}
       {selectedArticle ? (
         <ArticleReviewDialog
+          coverMode={coverMode}
           article={selectedArticle}
           onPublished={() => {
             setFilter("published");
@@ -291,11 +298,13 @@ function ArticleReviewUnavailable({ onClose }: { onClose: () => void }) {
 type ReviewDecision = "approve" | "reject" | "archive" | "delete";
 
 function ArticleReviewDialog({
+  coverMode,
   article,
   onPublished,
   onClose,
   onFeedback,
 }: {
+  coverMode: boolean;
   article: AdminStudentArticle;
   onPublished: () => void;
   onClose: () => void;
@@ -314,6 +323,15 @@ function ArticleReviewDialog({
   const archive = useMutation(articleAdminApi.archive);
   const { dialogRef, onDialogKeyDown } = useModalAccessibility<HTMLDivElement>(true, onClose);
 
+  const coverRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!coverMode) return;
+    const frame = window.requestAnimationFrame(() => {
+      coverRef.current?.focus();
+      coverRef.current?.scrollIntoView?.({ block: "center" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [coverMode, article._id]);
   function prepare(nextDecision: ReviewDecision) {
     if (nextDecision === "reject" && note.trim().length < 10) {
       setError("Add a reason of at least 10 characters so the student understands the decision.");
@@ -338,9 +356,14 @@ function ArticleReviewDialog({
         onPublished();
       }
       if (decision === "delete") await remove({ id: article._id, expectedUpdatedAt: reviewedVersion });
-      if (decision === "reject") await reject({ id: article._id, expectedUpdatedAt: reviewedVersion, note: note.trim() });
+      if (decision === "reject")
+        await reject({ id: article._id, expectedUpdatedAt: reviewedVersion, note: note.trim() });
       if (decision === "archive") {
-        await archive({ id: article._id, expectedUpdatedAt: reviewedVersion, ...(note.trim() ? { note: note.trim() } : {}) });
+        await archive({
+          id: article._id,
+          expectedUpdatedAt: reviewedVersion,
+          ...(note.trim() ? { note: note.trim() } : {}),
+        });
       }
       onFeedback({
         kind: "success",
@@ -440,11 +463,17 @@ function ArticleReviewDialog({
             </div>
 
             <aside className="space-y-5">
-              <ArticleCoverField
-                cover={cover}
-                disabled={busy || (article.status !== "published" && article.status !== "submitted")}
-                current={article.featuredImageUrl ? { url: article.featuredImageUrl, alt: article.featuredImageAlt } : undefined}
-              />
+              <div ref={coverRef} tabIndex={-1}>
+                <ArticleCoverField
+                  cover={cover}
+                  disabled={busy || (article.status !== "published" && article.status !== "submitted")}
+                  current={
+                    article.featuredImageUrl
+                      ? { url: article.featuredImageUrl, alt: article.featuredImageAlt }
+                      : undefined
+                  }
+                />
+              </div>
               {article.status === "published" && cover.file && (
                 <button
                   type="button"

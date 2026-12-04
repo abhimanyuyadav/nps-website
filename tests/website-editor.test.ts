@@ -68,3 +68,14 @@ describe("website editor section map", () => {
     expect(filterWebsiteEditorSections(sections, "not a real section")).toEqual([]);
   });
 });
+
+it("keeps restricted photos out of editor searches and returns exact fields", () => {
+  const map = (role: string) => websiteEditorSectionsForRoles([role]);
+  const find = (role: string, query: string) =>
+    filterWebsiteEditorSections(map(role), query).flatMap((s) => s.destinations.map((d) => d.href));
+  expect(find("publisher", "timeline photo")).toContain("/admin/history?section=journey");
+  expect(find("editor", "timeline photo")).toEqual([]);
+  expect(find("editor", "teacher portrait")).toContain("/admin/teachers?photo=photoId");
+  expect(find("admin", "favicon")).toContain("/admin/settings#site-favicon");
+  expect(find("publisher", "article cover")).toEqual([]);
+});
