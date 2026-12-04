@@ -59,7 +59,7 @@ export function HistoryPage({
           <div className="mt-6 h-1 w-14 bg-white" />
         </div>
       </header>
-      <div className={width + " space-y-12 pt-10 sm:space-y-14"}>
+      <div className={width + " history-sections space-y-12 pt-10 sm:space-y-14"}>
         <section className="flex flex-col gap-7 lg:flex-row lg:items-start">
           {h.beginningPhoto && (
             <div className="mx-auto w-full max-w-md shrink-0 rounded border border-slate-100 bg-white p-2 shadow-md lg:mt-4 lg:w-1/4 lg:-rotate-2">
@@ -120,7 +120,7 @@ export function HistoryPage({
           </section>
         )}
         {h.achievements.length > 0 && (
-          <section>
+          <section className="history-achievements">
             <Heading>Our Achievements</Heading>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-4">
               {h.achievements.map((x, i) => {
@@ -136,7 +136,7 @@ export function HistoryPage({
             </div>
           </section>
         )}
-        <section>
+        <section className={h.principals.length ? undefined : "history-leaders-link"}>
           <Heading>Former Principals</Heading>
           {h.principals.length ? (
             <HistoryPrincipals entries={h.principals.map((x) => ({ ...x, photo: url(x.photo) ?? "" }))} />

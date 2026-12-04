@@ -105,6 +105,30 @@ img {
   contain-intrinsic-size: auto 52rem;
 }
 
+/* On phones the History footer alone is several screens tall. Reserve space
+   for offscreen content until it approaches the viewport. Once measured,
+   the browser remembers its actual height, including staff edits. */
+@media screen and (max-width: 639px) {
+  .history-sections > section ~ section,
+  main:has(.history-sections) ~ footer {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 40rem;
+    overflow-clip-margin: 1rem;
+  }
+
+  .history-sections > .history-achievements {
+    contain-intrinsic-block-size: auto 23rem;
+  }
+
+  .history-sections > .history-leaders-link {
+    contain-intrinsic-block-size: auto 6rem;
+  }
+
+  main:has(.history-sections) ~ footer {
+    contain-intrinsic-block-size: auto 142rem;
+  }
+}
+
 ::selection {
   background: #c4c9ef;
   color: var(--brand-950);
