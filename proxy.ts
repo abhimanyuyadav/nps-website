@@ -21,15 +21,19 @@ const clerkProxy = clerkConfigured
   : null;
 
 export function proxy(request: NextRequest, event: NextFetchEvent) {
-  if (!clerkProxy) return NextResponse.next();
   // The public method chooser and initial credential forms contain no session data.
-  // Keep all callbacks, provider screens, returning sessions and admin routes on Clerk.
+  // Keep all callbacks, provider screens, returning sessions and authenticated admin requests on Clerk.
   if (process.env.NODE_ENV === "production") {
     const mode = publicSignIn(request);
-    if (mode === "canonical") return NextResponse.redirect(new URL("/sign-in", request.url));
+    if (mode === "canonical") {
+      return NextResponse.redirect(new URL("/sign-in", request.url), {
+        status: 307,
+        headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" },
+      });
+    }
     if (mode === "anonymous") return NextResponse.next();
   }
-  return clerkProxy(request, event);
+  return clerkProxy ? clerkProxy(request, event) : NextResponse.next();
 }
 
 export const config = {

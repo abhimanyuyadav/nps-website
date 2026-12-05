@@ -66,6 +66,7 @@ export function renderStaffSignIn(
                 >
                   Sign in with email
                 </Link>
+                <p className="text-sm text-slate-600">Allow cookies for this site to stay signed in.</p>
               </div>
             ) : nativeForm ? (
               <div className="w-full space-y-4">
