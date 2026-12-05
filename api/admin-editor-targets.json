@@ -254,7 +254,7 @@
     "key": "settings-details",
     "href": "/admin/settings#details",
     "label": "School details",
-    "aliases": ["school name", "school logo", "विद्यालयको नाम"]
+    "aliases": ["school name", "विद्यालयको नाम"]
   },
   {
     "key": "settings-contact",
@@ -286,7 +286,7 @@
     "key": "settings-features",
     "href": "/admin/settings#features",
     "label": "Website features",
-    "aliases": ["feature settings", "वेबसाइट सुविधा"]
+    "aliases": ["edit website features", "feature settings", "वेबसाइट सुविधा"]
   },
   {
     "key": "history-story",
@@ -332,7 +332,7 @@
     "key": "history-journey",
     "href": "/admin/history?section=journey",
     "label": "History timeline photo",
-    "aliases": ["school history timeline image", "timeline image", "timeline photo", "समयरेखाको फोटो"],
+    "aliases": ["school history timeline photo", "school history timeline image", "timeline image", "timeline photo", "समयरेखाको फोटो"],
     "roles": ["admin", "publisher"]
   },
   {

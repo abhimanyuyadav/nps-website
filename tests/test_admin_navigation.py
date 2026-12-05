@@ -1,10 +1,21 @@
 import unittest
 from pathlib import Path
 
-from api.admin_navigation import ALIASES, EDITOR_PATHS, classify
+from api.admin_navigation import ALIASES, EDITORS, EDITOR_PATHS, classify
 
 
 class AdminNavigationTests(unittest.TestCase):
+    def test_specific_editor_names_and_aliases_open_one_editor(self):
+        shared = {"hero image", "admissions", "admission", "भर्ना"}
+        for row in EDITORS:
+            for name in [row["label"], *row["aliases"]]:
+                with self.subTest(name=name):
+                    keys = classify("edit " + name)["keys"]
+                    if name in shared:
+                        self.assertIn(row["key"], keys)
+                    else:
+                        self.assertEqual(keys, [row["key"]])
+
     def test_every_admin_page_has_english_and_nepali_commands(self):
         root = Path(__file__).resolve().parents[1] / "app/admin"
         paths = {p.parent.relative_to(root).as_posix() for p in root.rglob("page.tsx")}

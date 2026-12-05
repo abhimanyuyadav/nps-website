@@ -6,7 +6,7 @@ import targets from "@/api/admin-editor-targets.json";
 import { destinations } from "@/lib/admin/ask-admin";
 import { adminNavigation, primaryAdminNavigation } from "@/components/admin/admin-shell";
 import { AdminCollectionPage } from "@/components/admin/content-manager";
-import { websiteEditorSectionsForRoles } from "@/components/admin/website-editor";
+import { filterWebsiteEditorSections, websiteEditorSectionsForRoles } from "@/components/admin/website-editor";
 
 vi.mock("@/components/admin/admin-gate", () => ({
   AdminFeatureGate: ({ children }: { children: ReactNode }) => children,
@@ -25,6 +25,16 @@ vi.mock("convex/react", () => ({
 }));
 afterEach(cleanup);
 const menu = adminNavigation.flatMap((group) => group.items);
+
+it("keeps shared editor names searchable when a section already links to the editor", () => {
+  const sections = websiteEditorSectionsForRoles(["admin"]);
+  for (const query of ["open campus life", "क्याम्पस लाइफ"]) {
+    const links = filterWebsiteEditorSections(sections, query).flatMap((section) =>
+      section.destinations.map((item) => item.href),
+    );
+    expect(links).toContain("/admin/pages?section=campus-life");
+  }
+});
 
 it("gives every role the same exact editor links in the directory and Ask Admin", () => {
   for (const role of ["admin", "publisher", "editor", "admissions"]) {

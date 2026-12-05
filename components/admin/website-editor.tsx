@@ -346,7 +346,15 @@ export function websiteEditorSectionsForRoles(roles: readonly string[]): Website
         (dest) => dest.href === base || dest.href === editor.href.split("#")[0].split("&")[0],
       );
       if (!parent || (editor.roles && !editor.roles.some((role) => roles.includes(role)))) continue;
-      if (destinations.some((dest) => dest.href === editor.href)) continue;
+      const existing = destinations.findIndex((dest) => dest.href === editor.href);
+      if (existing >= 0) {
+        const destination = destinations[existing];
+        destinations[existing] = {
+          ...destination,
+          searchTerms: [destination.searchTerms, editor.label, ...editor.aliases].join(" "),
+        };
+        continue;
+      }
       destinations.push({
         ...parent,
         label: editor.label,
