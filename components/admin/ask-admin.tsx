@@ -102,7 +102,8 @@ function CommandDialog({ menu, userId, close }: Props & { close: () => void }) {
             if (!response.ok) throw new Error();
             const workflow = new ConvexHttpClient(url);
             workflow.setAuth((await response.json()).token);
-            await workflow.mutation(api.users.syncCurrent, {});
+            // The token endpoint checks the roster. The audited read enforces
+            // admission permissions without updating the staff profile again.
             fetchRecord = () => workflow.mutation(api.recordAccess.read, args);
           }
           if (!(await fetchRecord())) {
