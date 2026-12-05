@@ -206,6 +206,8 @@ describe("student article publishing", () => {
     const current = await student.mutation(api.articles.submitForReview, { articleId: id });
     const blob = new Blob(["synthetic image"], { type: "image/webp" });
     const storageId = await t.run((ctx) => ctx.storage.store(blob));
+    await expect(admin.mutation(api.media.finalizeUpload, {storageId, size:blob.size, mimeType:"image/webp",fileName:"photo.webp"})).rejects.toThrow();
+    await admin.mutation(internal.uploadGate.record, {storageId,inputSize:blob.size,mimeType:"image/webp"});
     const cover = { storageId, size: blob.size, alt: "Student artwork" };
     const stale = { id, expectedUpdatedAt: reviewed.updatedAt };
     await expect(admin.mutation(api.articleAdmin.reject, { ...stale, note: "Earlier review" })).rejects.toThrow(/changed/);

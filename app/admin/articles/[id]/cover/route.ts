@@ -47,13 +47,10 @@ export async function POST(request: Request, { params }: Context) {
   if (article.status === "submitted" && article.author.status !== "active")
     return coverJson({ error: "The author is suspended. Reopen the article before continuing." }, 409);
   const bytes = Buffer.from(cover.image, "base64");
-  const uploadUrl = await client.mutation(api.media.generateUploadUrl, {});
-  const uploaded = await fetch(uploadUrl, {
-    method: "POST", headers: { "Content-Type": "image/webp" }, body: bytes,
+  const part = await client.mutation(api.uploadGate.chunk, {data: new Uint8Array(bytes).buffer});
+  const storageId = await client.action(api.uploadInspect.stage, {
+    ids: [part], fileName: "cover.webp", mimeType: "image/webp", size: bytes.length,
   });
-  if (!uploaded.ok)
-    return coverJson({ error: "The image could not be staged. Please retry." }, 502);
-  const { storageId } = await uploaded.json();
   const change = {
     id: article._id,
     expectedUpdatedAt: article.updatedAt,

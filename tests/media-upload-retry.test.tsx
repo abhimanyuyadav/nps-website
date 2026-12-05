@@ -1,17 +1,26 @@
 import { renderHook } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { useMediaUpload } from "@/components/admin/use-media-upload";
 
+import { File as NodeFile } from "node:buffer";
 import { webcrypto } from "node:crypto";
-const mocks = vi.hoisted(() => ({ generate: vi.fn(), finalize: vi.fn(), session: "session-a" }));
+const mocks = vi.hoisted(() => ({
+  generate: vi.fn(),
+  stage: vi.fn(),
+  finalize: vi.fn(),
+  session: "session-a",
+}));
 vi.mock("@clerk/nextjs", () => ({ useAuth: () => ({ userId: "staff", sessionId: mocks.session }) }));
 vi.mock("convex/react", () => ({
-  useConvex: () => ({ url: "https://primary.convex.cloud" }),
+  useConvex: () => ({ url: "https://primary.convex.cloud", mutation: mocks.generate, action: mocks.stage }),
   useMutation: (ref: string) => (ref === "generate" ? mocks.generate : mocks.finalize),
 }));
 vi.mock("@/components/admin/convex-api", () => ({
   mediaApi: { generateUploadUrl: "generate", finalizeUpload: "finalize" },
 }));
+beforeEach(() => {
+  vi.stubGlobal("File", NodeFile);
+});
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
@@ -19,11 +28,7 @@ afterEach(() => {
   mocks.session = "session-a";
 });
 it("retries registration of the same stored file when finalization was interrupted", async () => {
-  mocks.generate.mockResolvedValue("https://storage.example.test");
-  const upload = vi
-    .fn()
-    .mockResolvedValue({ ok: true, json: async () => ({ storageId: "synthetic-storage-id" }) });
-  vi.stubGlobal("fetch", upload);
+  const upload = mocks.stage.mockResolvedValue("synthetic-storage-id");
   mocks.finalize.mockRejectedValueOnce(new Error("interrupted")).mockResolvedValueOnce("media");
   const { result } = renderHook(() => useMediaUpload());
   const file = new File(["fixture"], "fixture.png", { type: "image/png" });
@@ -39,9 +44,7 @@ it("recognizes reselected bytes after a remount but isolates different sessions"
     Object.assign(new File(["fixture"], "example.png", { type: "image/png" }), {
       arrayBuffer: async () => new TextEncoder().encode("fixture").buffer,
     });
-  const upload = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ storageId: "fixture-id" }) });
-  vi.stubGlobal("fetch", upload);
-  mocks.generate.mockResolvedValue("https://storage.example.test");
+  const upload = mocks.stage.mockResolvedValue("fixture-id");
   mocks.finalize.mockRejectedValue(new Error("interrupted"));
   for (const session of ["session-a", "session-a", "session-b"]) {
     mocks.session = session;

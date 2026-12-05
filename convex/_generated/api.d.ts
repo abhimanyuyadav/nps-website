@@ -45,6 +45,8 @@ import type * as lib_secrets from "../lib/secrets.js";
 import type * as lib_studentAuth from "../lib/studentAuth.js";
 import type * as lib_validators from "../lib/validators.js";
 import type * as media from "../media.js";
+import type * as uploadGate from "../uploadGate.js";
+import type * as uploadInspect from "../uploadInspect.js";
 import type * as recordAccess from "../recordAccess.js";
 import type * as schoolForms from "../schoolForms.js";
 import type * as seed from "../seed.js";
@@ -96,6 +98,8 @@ declare const fullApi: ApiFromModules<{
   "lib/studentAuth": typeof lib_studentAuth;
   "lib/validators": typeof lib_validators;
   media: typeof media;
+  uploadGate: typeof uploadGate;
+  uploadInspect: typeof uploadInspect;
   recordAccess: typeof recordAccess;
   schoolForms: typeof schoolForms;
   seed: typeof seed;

@@ -843,6 +843,11 @@ export default defineSchema({
     .index("by_event_email_status", ["eventId", "email", "status"])
     .index("by_cancellation_token", ["cancellationToken"]),
 
+  uploadChunks: defineTable({ owner: v.id("users"), data: v.bytes() }),
+  uploadChecks: defineTable({
+    owner: v.id("users"), storageId: v.id("_storage"), mimeType: v.string(), inputSize: v.number(),
+  }).index("by_file", ["storageId"]),
+  uploadScans: defineTable({ digest: v.string(), mimeType: v.string() }).index("by_digest", ["digest"]),
   mediaAssets: defineTable({
     storageId: v.id("_storage"),
     fileName: v.string(),

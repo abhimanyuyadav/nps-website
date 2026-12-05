@@ -1,4 +1,4 @@
-const storageKey = "nps.pending-uploads.v1";
+const storageKey = "nps.pending-uploads.v2";
 const lifetime = 24 * 60 * 60 * 1000;
 type Receipt = { key: string; id: string; expires: number };
 

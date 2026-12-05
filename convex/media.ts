@@ -6,6 +6,7 @@ import { requireRole } from "./lib/auth";
 import { optionalMediaUrl, plainText } from "./lib/input";
 import { boundedPaginationOpts, paginationOptsValidator } from "./lib/validators";
 import { writeAudit } from "./lib/audit";
+import { checkName } from "../lib/upload-name";
 
 const MEDIA_ROLES = ["admin", "publisher", "editor"] as const;
 const MEDIA_PUBLISH_ROLES = ["admin", "publisher"] as const;
@@ -66,7 +67,7 @@ export const generateUploadUrl = mutation({
   returns: v.string(),
   handler: async (ctx) => {
     await requireRole(ctx, MEDIA_ROLES);
-    return await ctx.storage.generateUploadUrl();
+    throw new ConvexError("Refresh this page to use checked uploads.");
   },
 });
 
@@ -93,7 +94,11 @@ export const finalizeUpload = mutation({
     const metadata = await ctx.db.system.get("_storage", args.storageId);
     if (!metadata)
       throw new ConvexError({ code: "UPLOAD_MISSING", message: "The uploaded file was not found." });
-    if (metadata.size !== args.size || (metadata.contentType && metadata.contentType !== mimeType)) {
+    checkName(fileName, mimeType);
+    const checked = await ctx.db.query("uploadChecks").withIndex("by_file", q => q.eq("storageId", args.storageId)).unique();
+    if (!checked || checked.owner !== actor._id || checked.mimeType !== mimeType ||
+        checked.inputSize !== args.size || metadata.size > MAX_FILE_SIZE ||
+        (metadata.contentType && metadata.contentType !== mimeType)) {
       throw new ConvexError({ code: "UPLOAD_MISMATCH", message: "Uploaded file metadata did not match." });
     }
     const existing = await ctx.db
@@ -107,7 +112,7 @@ export const finalizeUpload = mutation({
       storageId: args.storageId,
       fileName,
       mimeType,
-      size: args.size,
+      size: metadata.size,
       alt: args.alt ? plainText(args.alt, "Alternative text", 1, 300) : undefined,
       folder: cleanFolder(args.folder),
       url: url ?? undefined,

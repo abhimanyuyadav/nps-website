@@ -25,6 +25,7 @@ vi.mock("convex/browser", () => ({
     setAuth() {}
     query = mocks.query;
     mutation = mocks.mutate;
+    action = async () => "storage-id";
   },
 }));
 vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }));
@@ -63,7 +64,7 @@ beforeEach(() => {
   mocks.mutate.mockImplementation(async (ref) => {
     if (getFunctionName(ref) === "recordAccess:read")
       return { _id: id, updatedAt: 123, status: "submitted", author: { status: "active" }, category: "Student life", seo: {}, featured: false };
-    return getFunctionName(ref) === "media:generateUploadUrl" ? "https://upload.example" : null;
+    return getFunctionName(ref) === "uploadGate:chunk" ? "part-id" : null;
   });
 });
 afterEach(() => {
@@ -101,7 +102,7 @@ it("accepts the author's photo, presents the same private preview and applies th
   expect((await approve("old-version")).status).toBe(409);
   expect((await approve(candidate.version)).status).toBe(200);
   const writes = mocks.mutate.mock.calls.filter(([ref]) => getFunctionName(ref) !== "recordAccess:read");
-  expect(writes.map(([ref]) => getFunctionName(ref))).toEqual(["media:generateUploadUrl", "articleAdmin:approve"]);
+  expect(writes.map(([ref]) => getFunctionName(ref))).toEqual(["uploadGate:chunk", "articleAdmin:approve"]);
   expect(writes[1][1]).toMatchObject({
     id, expectedUpdatedAt: 123, cover: { storageId: "storage-id", size: Buffer.from(candidate.image, "base64").length, alt: candidate.alt, proposalVersion: candidate.version },
   });

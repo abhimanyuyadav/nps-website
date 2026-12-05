@@ -146,6 +146,8 @@ describe("facilities content", () => {
 
     const blob = new Blob(["facility-image"], { type: "image/png" });
     const storageId = await t.run(async (ctx) => await ctx.storage.store(blob));
+    await expect(admin.mutation(api.media.finalizeUpload, {storageId, size:blob.size, mimeType:"image/png",fileName:"photo.png"})).rejects.toThrow();
+    await admin.mutation(internal.uploadGate.record, {storageId,inputSize:blob.size,mimeType:"image/png"});
     const mediaId = await admin.mutation(api.media.finalizeUpload, {
       storageId,
       fileName: "sports-ground.png",

@@ -131,7 +131,7 @@ function MediaData() {
           </span>
           <div>
             <h2 className="font-black">Upload media</h2>
-            <p className="text-xs text-slate-500">Maximum 20 MB per file</p>
+            <p className="text-xs text-slate-500">Up to 20 MB. Photos are checked here. Ask the school administrator to scan documents and videos before uploading.</p>
           </div>
         </div>
         {feedback && (
