@@ -26,12 +26,20 @@ export function useMediaUpload() {
         const data = await file.slice(start, start + 900000).arrayBuffer();
         ids.push(await client.mutation(api.uploadGate.chunk, { data }));
       }
-      storageId = await client.action(api.uploadInspect.stage, {
-        ids,
-        fileName: file.name,
-        mimeType: file.type,
-        size: file.size,
-      });
+      storageId = await client
+        .action(api.uploadInspect.stage, {
+          ids,
+          fileName: file.name,
+          mimeType: file.type,
+          size: file.size,
+        })
+        .catch(() => {
+          throw new Error(
+            file.type.startsWith("image/")
+              ? "Photo blocked. Check that the file opens and its name matches its format. Try the original photo."
+              : "File blocked. Check the file type and ask the school administrator to scan this exact file. Then retry within 24 hours.",
+          );
+        });
       pending.current.set(file, { scope, id: storageId });
       receipt(key, { id: storageId });
     }

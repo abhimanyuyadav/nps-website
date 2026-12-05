@@ -54,6 +54,14 @@ it("recognizes reselected bytes after a remount but isolates different sessions"
   }
   expect(upload).toHaveBeenCalledTimes(2);
 });
+it("shows a safe explanation and never registers a rejected photo", async () => {
+  mocks.stage.mockRejectedValueOnce(new Error("internal error"));
+  const hook = renderHook(() => useMediaUpload());
+  await expect(
+    hook.result.current(new File(["example"], "wrong.png", { type: "image/png" }), "", ""),
+  ).rejects.toThrow("Photo blocked");
+  expect(mocks.finalize).not.toHaveBeenCalled();
+});
 it("rejects unsupported and empty files before allocating storage", async () => {
   const hook = renderHook(() => useMediaUpload());
   for (const file of [
