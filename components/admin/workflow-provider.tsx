@@ -1,10 +1,10 @@
 "use client";
 import { useAuth } from "@clerk/nextjs";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
-import { ConvexProviderWithAuth, ConvexReactClient, useConvexAuth, useMutation } from "convex/react";
+import { ConvexProviderWithAuth, ConvexReactClient, useConvexAuth, useQuery } from "convex/react";
 import { usePathname, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { HistoricalWorkflow } from "./use-workflow-mutation";
 import { api } from "@/convex/_generated/api";
 
@@ -24,29 +24,17 @@ function useWorkflowAuth() {
   return { isLoading: !isLoaded, isAuthenticated: Boolean(isSignedIn), fetchAccessToken };
 }
 
-function WorkflowSession({ children }: { children: ReactNode }) {
+export function WorkflowSession({ children }: { children: ReactNode }) {
+  const { userId } = useAuth();
   const { isAuthenticated, isLoading } = useConvexAuth();
-  const sync = useMutation(api.users.syncCurrent);
-  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    let active = true;
-    sync({}).then(
-      () => {
-        if (active) setState("ready");
-      },
-      () => {
-        if (active) setState("error");
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [sync, isAuthenticated]);
-  if (isLoading) return <p>Checking staff accessâ€¦</p>;
-  if (!isAuthenticated || state === "error")
+  // workflow-token already checks both rosters and provisions missing delegated
+  // profiles. Observe current access without rewriting a profile on each visit.
+  const staff = useQuery(api.users.current, isAuthenticated && userId ? {} : "skip");
+  if (isLoading) return <p>Checking staff access…</p>;
+  if (isAuthenticated && userId && staff === undefined) return <p>Opening new records…</p>;
+  if (!isAuthenticated || !userId || staff?.clerkUserId !== userId || staff.status !== "active" || !staff.roles.length)
     return <p>Could not open the new records with this staff account. Refresh to try again.</p>;
-  return state === "ready" ? children : <p>Opening new recordsâ€¦</p>;
+  return children;
 }
 
 export function WorkflowProvider({ children }: { children: ReactNode }) {
