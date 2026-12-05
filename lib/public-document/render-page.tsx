@@ -1,6 +1,7 @@
 import { showsMaintenanceNotice } from "@/lib/content/maintenance-routes";
 import { h } from "preact";
 import { renderToStringAsync } from "preact-render-to-string";
+import { renderCmsPage } from "./cms-page";
 import { pages } from "school-page-modules";
 import { notFound, PublicPageNotFound, renderMissingPage } from "./not-found";
 import { DocumentPath } from "../home-document/path";
@@ -13,21 +14,23 @@ async function renderPage(data: PageDocumentData) {
     const segments = pattern.slice(1).split("/");
     return segments.length === parts.length && segments.every((s, i) => s.startsWith("[") || s === parts[i]);
   });
-  if (!key) notFound();
+  if (!key && !data.cms) notFound();
   const params: Record<string, string> = {};
   key
-    .slice(1)
+    ?.slice(1)
     .split("/")
     .forEach((part, i) => {
       if (part.startsWith("[")) params[part.slice(1, -1)] = parts[i];
     });
-  const mod = pages[key];
+  const mod = pages[key ?? ""];
   const props = { params: Promise.resolve(params), searchParams: Promise.resolve(data.search) };
   const maintenance = showsMaintenanceNotice(data.site.maintenanceMode, data.pathname);
-  const [content, meta] = await Promise.all([
-    maintenance ? null : mod.default(props),
-    mod.generateMetadata ? mod.generateMetadata(props) : (mod.metadata ?? {}),
-  ]);
+  const [content, meta] = data.cms
+    ? await renderCmsPage(parts.join("/"), maintenance)
+    : await Promise.all([
+        maintenance ? null : mod.default(props),
+        mod.generateMetadata ? mod.generateMetadata(props) : (mod.metadata ?? {}),
+      ]);
   const body = await renderToStringAsync(h(DocumentPath.Provider, { value: data.pathname }, content));
   const defaultTitle = data.site.seoTitle ?? data.site.schoolName;
   const title =

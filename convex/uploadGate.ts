@@ -20,7 +20,7 @@ export const chunk = mutation({
 export const expire = internalMutation({
   args: { id: v.id("uploadChunks") },
   handler: async (ctx, { id }) => {
-    if (await ctx.db.get(id)) await ctx.db.delete(id);
+    if (await ctx.db.get("uploadChunks", id)) await ctx.db.delete("uploadChunks", id);
   },
 });
 // Consume private pieces once. No raw upload URL or public storage object exists.
@@ -31,10 +31,10 @@ export const take = internalMutation({
     if (ids.length > 4) throw new ConvexError("Too many parts.");
     const result: ArrayBuffer[] = [];
     for (const id of ids) {
-      const part = await ctx.db.get(id);
+      const part = await ctx.db.get("uploadChunks", id);
       if (!part || part.owner !== user._id) throw new ConvexError("Upload expired. Try again.");
       result.push(part.data);
-      await ctx.db.delete(id);
+      await ctx.db.delete("uploadChunks", id);
     }
     return result;
   },
@@ -59,7 +59,7 @@ export const attest = internalMutation({
 export const expireScan = internalMutation({
   args: { id: v.id("uploadScans") },
   handler: async (ctx, { id }) => {
-    if (await ctx.db.get(id)) await ctx.db.delete(id);
+    if (await ctx.db.get("uploadScans", id)) await ctx.db.delete("uploadScans", id);
   },
 });
 export const scanned = internalQuery({

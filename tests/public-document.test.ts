@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fetchQuery } from "convex/nextjs";
 import { initialHistory } from "@/lib/content/school-history";
-import { baselineSite } from "@/lib/data/public";
+import { baselineSite, getCmsPage } from "@/lib/data/public";
 import { renderPublicPage } from "@/lib/home-document/generated/public.mjs";
 
 vi.mock("convex/nextjs", () => ({ fetchQuery: vi.fn() }));
 afterEach(() => vi.unstubAllEnvs());
 vi.mock("@/lib/data/public", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/data/public")>();
-  return { ...actual, getSiteProfile: async () => actual.baselineSite, getCmsPage: async () => null };
+  return { ...actual, getSiteProfile: async () => actual.baselineSite, getCmsPage: vi.fn(async () => null) };
 });
 vi.mock("@/lib/server/form-configuration", () => ({ hasPublicFormConfiguration: () => true }));
 const shell = {
@@ -83,4 +83,22 @@ describe("public documents", () => {
       "noindex",
     );
   });
+});
+
+it("returns a script-free 404 for unknown CMS paths and keeps published pages readable", async () => {
+  const input = { ...shell, pathname: "/sample/nested", cms: true };
+  const missing = await renderPublicPage(input);
+  expect(missing.status).toBe(404);
+  expect(missing.html).not.toContain("<script");
+  vi.mocked(getCmsPage).mockResolvedValueOnce({
+    id: "demo",
+    title: "Sample school page",
+    slug: "sample/nested",
+    body: "Approved text",
+    template: "standard",
+  });
+  const published = await renderPublicPage(input);
+  expect(published.status).toBe(200);
+  expect(published.html).toContain("Sample school page");
+  expect(getCmsPage).toHaveBeenLastCalledWith("sample/nested");
 });

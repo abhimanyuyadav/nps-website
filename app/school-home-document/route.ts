@@ -26,6 +26,7 @@ export async function GET() {
     headers: {
       "Content-Security-Policy": schoolContentSecurityPolicy("public"),
       "Content-Type": "text/html; charset=utf-8",
+      "Access-Control-Allow-Origin": getSiteUrl(),
       Vary: "RSC, Accept",
     },
   });
