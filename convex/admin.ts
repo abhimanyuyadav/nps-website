@@ -95,6 +95,7 @@ const facilityDocumentValidator = facilityInputValidator.extend({
 });
 
 const programDocumentValidator = programInputValidator.extend({
+  departmentId: v.optional(v.id("departments")),
   _id: v.id("programs"),
   _creationTime: v.number(),
   featured: v.boolean(),
@@ -1399,6 +1400,10 @@ export const removeContent = mutation({
       if (item) throw new ConvexError({ code: "ALBUM_NOT_EMPTY", message: "Delete gallery items first." });
     }
     if (args.type === "departments") {
+      const employee = await ctx.db.query("employees").withIndex("by_department", q=>q.eq("departmentId",id as Id<"departments">)).first();
+      if (employee) throw new ConvexError({code:"CONTENT_IN_USE",message:"Reassign the employees in this department first."});
+      const program = await ctx.db.query("programs").withIndex("by_department",q=>q.eq("departmentId",id as Id<"departments">)).first();
+      if(program) throw new ConvexError("Reassign the departmental programmes first.");
       const teacher = await ctx.db
         .query("teachers")
         .withIndex("by_department_status", (q) => q.eq("departmentId", id as Id<"departments">))
@@ -2056,6 +2061,7 @@ export const listActiveAssignees = query({
 export const updateUser = mutation({
   args: {
     userId: v.id("users"),
+    confirmWebsiteAccess: v.optional(v.boolean()),
     roles: v.optional(v.array(roleValidator)),
     status: v.optional(userStatusValidator),
   },
@@ -2066,11 +2072,19 @@ export const updateUser = mutation({
     if (!target) throw new ConvexError({ code: "NOT_FOUND", message: "User was not found." });
     const roles = args.roles ? [...new Set(args.roles)] : target.roles;
     const nextStatus = args.status ?? target.status;
-    if (nextStatus === "active" && roles.length === 0) {
+    const employee = await ctx.db.query("employees").withIndex("by_user", q => q.eq("userId", target._id)).unique();
+    if (employee && roles.length && !roles.includes("admin") && roles.some(role=>!target.roles.includes(role)) && !args.confirmWebsiteAccess) {
+      throw new ConvexError("School roles use their assigned workspace. Confirm switching to school-wide website permissions.");
+    }
+    if (nextStatus === "active" && roles.length === 0 && !employee) {
       throw new ConvexError({
         code: "ROLE_REQUIRED",
         message: "An active staff account must have at least one administration role.",
       });
+    }
+    const needsVerification = target.status === "pending" || (target.status === "suspended" && target.roles.length === 0);
+    if (needsVerification && !employee && (nextStatus === "active" || roles.some(role => !target.roles.includes(role)))) {
+      throw new ConvexError("Verify this employee and have them accept their invitation first.");
     }
     const wasActiveAdmin = target.status === "active" && target.roles.includes("admin");
     const staysActiveAdmin = nextStatus === "active" && roles.includes("admin");

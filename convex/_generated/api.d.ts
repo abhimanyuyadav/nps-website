@@ -47,6 +47,7 @@ import type * as lib_validators from "../lib/validators.js";
 import type * as media from "../media.js";
 import type * as uploadGate from "../uploadGate.js";
 import type * as uploadInspect from "../uploadInspect.js";
+import type * as staffPermissions from "../staffPermissions.js";
 import type * as recordAccess from "../recordAccess.js";
 import type * as schoolForms from "../schoolForms.js";
 import type * as seed from "../seed.js";
@@ -100,6 +101,7 @@ declare const fullApi: ApiFromModules<{
   media: typeof media;
   uploadGate: typeof uploadGate;
   uploadInspect: typeof uploadInspect;
+  staffPermissions: typeof staffPermissions;
   recordAccess: typeof recordAccess;
   schoolForms: typeof schoolForms;
   seed: typeof seed;

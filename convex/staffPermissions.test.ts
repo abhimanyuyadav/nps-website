@@ -1,0 +1,238 @@
+import { convexTest } from "convex-test";
+import { describe, expect, it } from "vitest";
+import { api } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import schema from "./schema";
+import { modules } from "./test.setup";
+
+const permissions = api.staffPermissions;
+const code = "a1".repeat(32);
+async function digest(value: string) {
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+type Role = "hod" | "coordinator" | "teacher" | "staff";
+async function fixture(role: Role = "teacher") {
+  const t = convexTest(schema, modules);
+  const login = (subject: string, verified = true) =>
+    t.withIdentity({ subject, email: subject + "@example.test", name: subject, emailVerified: verified });
+  const first = login("first-admin"),
+    second = login("second-admin"),
+    worker = login("employee");
+  const firstId = await first.mutation(api.users.syncCurrent, {}),
+    secondId = await second.mutation(api.users.syncCurrent, {});
+  await t.run(async (ctx) => {
+    for (const id of [firstId, secondId])
+      await ctx.db.patch("users", id, { status: "active", roles: ["admin"] });
+  });
+  async function makeDepartment(slug: string) {
+    return (await first.mutation(api.admin.upsertContent, {
+      payload: {
+        type: "departments",
+        data: {
+          slug,
+          name: slug,
+          description: "School department",
+          responsibilities: ["Previous activity"],
+          status: "draft",
+        },
+      },
+    })) as Id<"departments">;
+  }
+  const dept = await makeDepartment("science"),
+    other = await makeDepartment("english");
+  const userId = await worker.mutation(api.users.syncCurrent, {});
+  const record = {
+    email: "employee@example.test",
+    name: "Test Employee",
+    staffNumber: "TEST01",
+    departmentId: dept,
+    designation: "School employee",
+    role,
+  };
+  const id = await first.action(permissions.createEmployee, record);
+
+  async function issue() {
+    await first.action(permissions.invitation, { id, digest: await digest(code) });
+  }
+  async function join() {
+    await issue();
+    await worker.action(permissions.accept, { code });
+  }
+  const directory = { source: "staffPermissions:directory", params: {} };
+  return {
+    t,
+    login,
+    first,
+    second,
+    firstId,
+    secondId,
+    worker,
+    dept,
+    other,
+    userId,
+    record,
+    id,
+    issue,
+    join,
+    directory,
+  };
+}
+describe("Staff & Permissions", () => {
+  it("both independent administrator sessions can open the existing audited list and new directory", async () => {
+    const f = await fixture();
+    for (const admin of [f.first, f.second]) {
+      const list = await admin.mutation(api.recordAccess.read, {
+        source: "admin:listUsers",
+        params: { paginationOpts: { numItems: 20, cursor: null } },
+      });
+      expect(list.page).toHaveLength(3);
+      const directory = await admin.mutation(api.recordAccess.read, f.directory);
+      expect(directory.rows.filter((r: { roles: string[] }) => r.roles.includes("admin"))).toHaveLength(2);
+      expect(JSON.stringify(directory)).not.toContain("invitationHash");
+    }
+    const logged = await f.t.run((ctx) => ctx.db.query("auditLogs").collect());
+    expect(new Set(logged.filter((a) => a.action === "record.viewed").map((a) => a.actorId))).toEqual(
+      new Set([f.firstId, f.secondId]),
+    );
+  });
+  it.each(["hod", "coordinator", "teacher", "staff"] as const)(
+    "%s receives only assigned functions",
+    async (role) => {
+      const f = await fixture(role);
+      await f.join();
+      expect(await f.worker.query(permissions.workspace, {})).toMatchObject({ role, department: "science" });
+      await f.worker.action(permissions.savePhone, { phone: "+977 123456789" });
+      await expect(f.worker.mutation(api.recordAccess.read, f.directory)).rejects.toThrow();
+      await expect(
+        f.worker.action(permissions.assign, { id: f.id, role: "hod", departmentId: f.other }),
+      ).rejects.toThrow();
+      await expect(
+        f.worker.mutation(api.admin.updateUser, { userId: f.userId, roles: ["admin"] }),
+      ).rejects.toThrow();
+      if (role === "hod" || role === "coordinator") {
+        await f.worker.action(permissions.saveDepartment, { activities: ["Science fair"] });
+        expect((await f.t.run((ctx) => ctx.db.get("departments", f.other)))?.responsibilities).toEqual([
+          "Previous activity",
+        ]);
+      } else
+        await expect(
+          f.worker.action(permissions.saveDepartment, { activities: ["School event"] }),
+        ).rejects.toThrow();
+      if (role === "hod") await f.worker.action(permissions.saveDepartment, { description: "Science team" });
+      else
+        await expect(
+          f.worker.action(permissions.saveDepartment, { description: "New description" }),
+        ).rejects.toThrow();
+      expect((await f.t.run((ctx) => ctx.db.get("users", f.firstId)))?.phone).toBeUndefined();
+      await f.first.mutation(api.admin.updateUser, { userId: f.userId, status: "suspended" });
+      await expect(f.worker.query(permissions.workspace, {})).rejects.toThrow();
+      await expect(f.worker.action(permissions.savePhone, { phone: "" })).rejects.toThrow();
+    },
+  );
+  it("requires explicit school-wide approval, records a rejection and restores scoped access when revoked", async () => {
+    const f = await fixture("hod");
+    await f.join();
+    await expect(
+      f.first.mutation(api.admin.updateUser, { userId: f.userId, roles: ["editor"] }),
+    ).rejects.toThrow("Confirm");
+    await f.first.mutation(api.admin.updateUser, {
+      userId: f.userId,
+      roles: ["editor"],
+      confirmWebsiteAccess: true,
+    });
+    expect((await f.worker.query(api.users.current, {}))?.employeeRole).toBeUndefined();
+    await expect(f.worker.action(permissions.saveDepartment, { activities: ["Event"] })).rejects.toThrow();
+    const log = await f.t.run((ctx) => ctx.db.query("auditLogs").collect());
+    expect(
+      log.some(
+        (row) =>
+          row.actorId === f.userId &&
+          row.action === "employee.change_failed" &&
+          row.metadata?.operation === "saveDepartment",
+      ),
+    ).toBe(true);
+    await f.first.mutation(api.admin.updateUser, { userId: f.userId, roles: [] });
+    expect(await f.worker.query(permissions.workspace, {})).toMatchObject({ role: "hod" });
+  });
+  it.each(["hod", "coordinator", "teacher", "staff"] as const)(
+    "limits programme edits for %s to an assigned department",
+    async (role) => {
+      const f = await fixture(role);
+      await f.join();
+      const id = (await f.first.mutation(api.admin.upsertContent, {
+        payload: {
+          type: "programs",
+          data: {
+            name: "Science club",
+            slug: "science-club",
+            description: "Activities and learning.",
+            shortDescription: "Science programme",
+            outcomes: [],
+            status: "draft",
+          },
+        },
+      })) as Id<"programs">;
+      await f.first.action(permissions.assignProgram, { id, departmentId: f.other });
+      await expect(
+        f.worker.action(permissions.saveProgram, { id, summary: "Club activities" }),
+      ).rejects.toThrow();
+      await f.first.action(permissions.assignProgram, { id, departmentId: f.dept });
+      if (role === "hod" || role === "coordinator") {
+        await f.worker.action(permissions.saveProgram, { id, summary: "Updated science club activities" });
+        expect((await f.worker.query(permissions.workspace, {})).programs).toEqual([
+          { id, name: "Science club", summary: "Updated science club activities" },
+        ]);
+      } else
+        await expect(
+          f.worker.action(permissions.saveProgram, { id, summary: "Club activities" }),
+        ).rejects.toThrow();
+    },
+  );
+  it("applies reassignment on the next request and records previous and new values", async () => {
+    const f = await fixture("hod");
+    await f.join();
+    await expect(
+      f.first.mutation(api.admin.removeContent, { type: "departments", id: f.dept }),
+    ).rejects.toThrow("Reassign");
+    await f.first.action(permissions.assign, { id: f.id, role: "staff", departmentId: f.other });
+    await expect(f.worker.action(permissions.saveDepartment, { description: "Change" })).rejects.toThrow();
+    expect(await f.worker.query(permissions.workspace, {})).toMatchObject({
+      role: "staff",
+      department: "english",
+    });
+    const rows = await f.t.run((ctx) => ctx.db.query("auditLogs").collect());
+    expect(rows.find((a) => a.action === "employee.assigned")?.metadata).toMatchObject({
+      previousRole: "hod",
+      role: "staff",
+      department: f.other,
+    });
+  });
+  it("requires verified email, rejects mismatches, revoked, expired and reused invitations", async () => {
+    const f = await fixture();
+    await f.issue();
+    await expect(f.login("employee", false).action(permissions.accept, { code })).rejects.toThrow();
+    await expect(f.second.action(permissions.accept, { code })).rejects.toThrow();
+    await f.first.action(permissions.invitation, { id: f.id, digest: null });
+    await expect(f.worker.action(permissions.accept, { code })).rejects.toThrow();
+    await f.issue();
+    await f.t.run((ctx) => ctx.db.patch("employees", f.id, { expiresAt: Date.now() - 1 }));
+    await expect(f.worker.action(permissions.accept, { code })).rejects.toThrow();
+    const fresh = "b2".repeat(32);
+    await f.first.action(permissions.invitation, { id: f.id, digest: await digest(fresh) });
+    await expect(f.worker.action(permissions.accept, { code })).rejects.toThrow();
+    await f.worker.action(permissions.accept, { code: fresh });
+    await expect(f.worker.action(permissions.accept, { code: fresh })).rejects.toThrow();
+    expect((await f.t.run((ctx) => ctx.db.get("employees", f.id)))?.invitationHash).toBeUndefined();
+  });
+  it("requires verification before approval, prevents duplicate records and grants no staff access to strangers", async () => {
+    const f = await fixture();
+    await expect(f.first.action(permissions.createEmployee, f.record)).rejects.toThrow("already");
+    await expect(
+      f.first.mutation(api.admin.updateUser, { userId: f.userId, status: "active", roles: ["editor"] }),
+    ).rejects.toThrow("Verify");
+    await expect(f.t.query(permissions.workspace, {})).rejects.toThrow();
+    await expect(f.worker.query(permissions.workspace, {})).rejects.toThrow();
+    await expect(f.worker.action(permissions.createEmployee, f.record)).rejects.toThrow();
+  });
+});

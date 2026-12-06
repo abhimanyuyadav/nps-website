@@ -17,6 +17,7 @@ export function destinations(
   roles: readonly string[],
   eligible: boolean,
   intent: NavigationIntent,
+  hasEmployeeWorkspace = false,
 ): Destination[] {
   const allowed = menu
     .filter((page) => hasAdminAccess(roles, page.roles))
@@ -25,6 +26,7 @@ export function destinations(
       label,
       key: href === "/admin" ? "dashboard" : href.slice("/admin/".length),
     }));
+  if (hasEmployeeWorkspace) allowed.push({key:"my-work",label:"My staff workspace",href:"/admin/my-work"});
   if (eligible) allowed.push({ key: "bootstrap", label: "Set up the first admin", href: "/admin/bootstrap" });
   const parentPaths = new Set(allowed.map((page) => page.href));
   for (const editor of editors) {

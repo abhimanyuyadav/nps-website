@@ -1,0 +1,615 @@
+"use client";
+import Link from "next/link";
+import { useAction } from "convex/react";
+import { makeFunctionReference, type FunctionReturnType } from "convex/server";
+import { Users, UserCheck, Clock, PauseCircle, Building2 } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { api, type internal } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
+import { useRecordDetail } from "./use-record-access";
+import { adminApi } from "./convex-api";
+import { UserEditor, AccountStatus } from "./user-editor";
+import { LoadingPanel, inputClass, primaryButtonClass, secondaryButtonClass } from "./ui";
+
+type Directory = FunctionReturnType<typeof internal.staffPermissions.directory>;
+type Row = Directory["rows"][number];
+type Role = NonNullable<Row["employee"]>["role"];
+const ref = makeFunctionReference<"query", Record<string, never>, Directory>("staffPermissions:directory");
+const names = {
+  admin: "Super Admin",
+  hod: "Head of Department",
+  coordinator: "Coordinator",
+  teacher: "Teacher",
+  staff: "General Staff",
+  publisher: "Publisher",
+  editor: "Editor",
+  admissions: "Admissions",
+};
+const descriptions = {
+  admin: "Manages staff, access and school settings.",
+  hod: "Manages information and activities in their department and sees its teachers.",
+  coordinator: "Updates activities in their assigned department.",
+  teacher: "Manages their own contact details and account photo.",
+  staff: "Manages their own contact details and account photo.",
+};
+const schoolRoles = ["hod", "coordinator", "teacher", "staff"] as const;
+const tabs = ["Staff directory", "Departments", "Roles & permissions", "Invitations"] as const;
+const panel = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm";
+const field = "block text-sm font-bold text-slate-700";
+const options = schoolRoles.map((role) => (
+  <option key={role} value={role}>
+    {names[role]}
+  </option>
+));
+
+type IssuedCode = { id: string; code: string } | null;
+export function StaffDirectory() {
+  const [issued, setIssued] = useState<IssuedCode>(null);
+  const data = useRecordDetail(ref, {});
+  const [tab, setTab] = useState<(typeof tabs)[number]>("Staff directory");
+  const [search, setSearch] = useState("");
+  const [role, setRole] = useState("");
+  const [dept, setDept] = useState("");
+  const [status, setStatus] = useState("");
+  const [page, setPage] = useState(0);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [access, setAccess] = useState(false);
+  const [feedback, setFeedback] = useState("");
+  const selectedRow = data?.rows.find((r) => r.id === selected);
+  const details = useRecordDetail(
+    adminApi.getStaffRecord,
+    selectedRow?.userId && tab === "Staff directory" ? { id: selectedRow.userId } : "skip",
+  );
+  if (!data) return <LoadingPanel label="Loading staff directory" />;
+  const { rows, departments } = data;
+  const departmentName = (id?: string) => departments.find((d) => d.id === id)?.name;
+  const filtered = rows.filter((r) => {
+    const keyword = [r.name, r.email, r.employee?.staffNumber, departmentName(r.employee?.departmentId)]
+      .join(" ")
+      .toLowerCase();
+    return (
+      keyword.includes(search.trim().toLowerCase()) &&
+      (!role || (!r.roles.length && r.employee?.role === role) || r.roles.some((x) => x === role)) &&
+      (!dept || r.employee?.departmentId === dept) &&
+      (!status || r.status === status)
+    );
+  });
+  const lastPage = Math.max(0, Math.ceil(filtered.length / 10) - 1);
+  const activePage = Math.min(page, lastPage);
+
+  const deptOptions = departments.map((d) => (
+    <option key={d.id} value={d.id}>
+      {d.name}
+    </option>
+  ));
+  function showDept(id: string) {
+    setDept(id);
+    setRole("");
+    setSearch("");
+    setStatus("");
+    setPage(0);
+    setTab("Staff directory");
+  }
+  return (
+    <div className="space-y-5">
+      <div className="flex justify-end">
+        <button className={primaryButtonClass} onClick={() => setTab("Invitations")}>
+          + Invite staff
+        </button>
+      </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          ["Total staff", rows.length, Users],
+          ["Active", rows.filter((r) => r.status === "active").length, UserCheck],
+          ["Pending", rows.filter((r) => r.status === "pending").length, Clock],
+          ["Suspended", rows.filter((r) => r.status === "suspended").length, PauseCircle],
+        ].map(([label, count, Icon]) => {
+          const Symbol = Icon as typeof Users;
+          return (
+            <div key={String(label)} className={panel + " flex items-center gap-3"}>
+              <Symbol aria-hidden className="shrink-0 text-sky-700" />
+              <div>
+                <strong className="block text-2xl">{String(count)}</strong>
+                <span className="text-xs font-semibold text-slate-600">{String(label)}</span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <nav aria-label="Staff sections" className="flex flex-wrap gap-2">
+        {tabs.map((t) => (
+          <button
+            key={t}
+            aria-pressed={t === tab}
+            className={t === tab ? primaryButtonClass : secondaryButtonClass}
+            onClick={() => setTab(t)}
+          >
+            {t}
+          </button>
+        ))}
+        <Link href="/admin/audit" className={secondaryButtonClass}>
+          Activity history
+        </Link>
+      </nav>
+      {feedback && <p role="status">{feedback}</p>}
+      {tab === "Staff directory" && (
+        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,2.5fr)_minmax(14rem,1fr)]">
+          <section className={panel}>
+            <h2 className="text-xl font-extrabold">Staff directory</h2>
+            <div className="my-4 grid gap-2 sm:grid-cols-2">
+              <input
+                className={inputClass}
+                aria-label="Search staff"
+                placeholder="Search by name, ID or department"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(0);
+                }}
+              />
+              <select
+                className={inputClass}
+                aria-label="Filter by role"
+                value={role}
+                onChange={(e) => {
+                  setRole(e.target.value);
+                  setPage(0);
+                }}
+              >
+                <option value="">All roles</option>
+                {Object.entries(names).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <select
+                className={inputClass}
+                aria-label="Filter by department"
+                value={dept}
+                onChange={(e) => {
+                  setDept(e.target.value);
+                  setPage(0);
+                }}
+              >
+                <option value="">All departments</option>
+                {deptOptions}
+              </select>
+              <select
+                className={inputClass}
+                aria-label="Filter by status"
+                value={status}
+                onChange={(e) => {
+                  setStatus(e.target.value);
+                  setPage(0);
+                }}
+              >
+                <option value="">All statuses</option>
+                {["Active", "Pending", "Suspended"].map((s) => (
+                  <option key={s} value={s.toLowerCase()}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="divide-y divide-slate-100">
+              {filtered.slice(activePage * 10, activePage * 10 + 10).map((r) => (
+                <div key={r.id} className="grid items-center gap-2 py-4 sm:grid-cols-[1.2fr_1fr_auto]">
+                  <div className="min-w-0">
+                    <strong className="block break-words">{r.name}</strong>
+                    <small>
+                      {r.employee?.staffNumber || (r.employee ? "Verified employee" : "Existing account")}
+                    </small>
+                  </div>
+                  <div className="text-sm">
+                    {[
+                      ...r.roles.map((k) => names[k]),
+                      ...(!r.roles.length && r.employee ? [names[r.employee.role]] : []),
+                    ].join(", ") || "Awaiting approval"}
+                    <small className="block">{departmentName(r.employee?.departmentId)}</small>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <AccountStatus value={r.status} />
+                    <button
+                      aria-label={"Manage " + r.name}
+                      className={secondaryButtonClass}
+                      onClick={() => {
+                        setSelected(r.id);
+                        setAccess(false);
+                      }}
+                    >
+                      Manage
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            {!filtered.length && <p>No matching staff.</p>}
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span>
+                {filtered.length} matching · Page {activePage + 1} of {lastPage + 1}
+              </span>
+              <div className="flex gap-2">
+                <button
+                  className={secondaryButtonClass}
+                  disabled={!activePage}
+                  onClick={() => setPage(activePage - 1)}
+                >
+                  Previous
+                </button>
+                <button
+                  className={secondaryButtonClass}
+                  disabled={activePage === lastPage}
+                  onClick={() => setPage(activePage + 1)}
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          </section>
+          <aside className="space-y-4">
+            <section className={panel}>
+              <h2 className="flex items-center gap-2 font-extrabold">
+                <Building2 size={19} /> Department overview
+              </h2>
+              {departments.slice(0, 4).map((d) => (
+                <button
+                  key={d.id}
+                  className="block w-full border-b border-slate-100 py-3 text-left text-sm font-semibold"
+                  onClick={() => showDept(d.id)}
+                >
+                  {d.name}
+                  <small className="block">
+                    {rows.filter((r) => r.employee?.departmentId === d.id).length} staff assigned
+                  </small>
+                  <small className="block text-slate-600">
+                    Head ·{" "}
+                    {rows
+                      .filter(
+                        (r) =>
+                          r.status === "active" &&
+                          !r.roles.length &&
+                          r.employee?.departmentId === d.id &&
+                          r.employee.role === "hod",
+                      )
+                      .map((r) => r.name)
+                      .join(", ") || "Unassigned"}
+                  </small>
+                </button>
+              ))}
+              <button className="mt-3 font-bold text-sky-800" onClick={() => setTab("Departments")}>
+                View all departments
+              </button>
+            </section>
+            <section className={panel}>
+              <h2 className="font-extrabold">Quick actions</h2>
+              <div className="mt-3 grid gap-2">
+                <button className={secondaryButtonClass} onClick={() => setTab("Invitations")}>
+                  Add an employee
+                </button>
+                <button className={secondaryButtonClass} onClick={() => setTab("Roles & permissions")}>
+                  See role permissions
+                </button>
+                <Link className={secondaryButtonClass} href="/admin/audit">
+                  View staff activity
+                </Link>
+              </div>
+            </section>
+          </aside>
+        </div>
+      )}
+      {tab === "Departments" && (
+        <section className={panel}>
+          <div className="flex flex-wrap justify-between">
+            <h2 className="font-extrabold">Departments</h2>
+            <Link href="/admin/departments" className="underline">
+              Manage departments
+            </Link>
+          </div>
+          {departments.map((d) => (
+            <button
+              className="block w-full border-b py-3 text-left"
+              key={d.id}
+              onClick={() => showDept(d.id)}
+            >
+              {d.name} · {rows.filter((r) => r.employee?.departmentId === d.id).length} assigned
+            </button>
+          ))}
+        </section>
+      )}
+      {tab === "Departments" && <ProgramAssignments data={data} />}
+      {tab === "Roles & permissions" && (
+        <section className={panel}>
+          <h2 className="font-extrabold">What each role can do</h2>
+          {Object.entries(descriptions).map(([k, v]) => (
+            <p key={k} className="border-b border-slate-100 py-3 text-sm">
+              <strong>{names[k as keyof typeof descriptions]}</strong> · {v}
+            </p>
+          ))}
+          <p className="mt-4 text-sm">
+            Existing website editing, publishing and admissions permissions are managed under each account.
+          </p>
+        </section>
+      )}
+      {tab === "Invitations" && <Invitations data={data} issued={issued} setIssued={setIssued} />}
+      {selectedRow && tab === "Staff directory" && (
+        <section key={selectedRow.id} className={panel}>
+          <div className="flex justify-between">
+            <h2 className="text-xl font-extrabold">{selectedRow.name}</h2>
+            <button onClick={() => setSelected(null)} className={secondaryButtonClass}>
+              Close
+            </button>
+          </div>
+          <p className="my-3 break-all">{selectedRow.email}</p>
+          {selectedRow.userId && (
+            <p className="mb-3 text-sm text-slate-600">
+              Last sign-in ·{" "}
+              {details === undefined
+                ? "Loading…"
+                : typeof details?.lastLoginAt === "number"
+                  ? new Date(details.lastLoginAt).toLocaleDateString()
+                  : "No sign-in recorded"}
+            </p>
+          )}
+          {selectedRow.employee && <Assignment row={selectedRow.employee} departments={departments} />}
+          {selectedRow.userId && (
+            <button className={secondaryButtonClass} onClick={() => setAccess(true)}>
+              Edit account access and status
+            </button>
+          )}
+          {!selectedRow.employee && (
+            <button className={secondaryButtonClass} onClick={() => setTab("Invitations")}>
+              Verify employee and invite
+            </button>
+          )}
+          {access && selectedRow.userId && (
+            <UserEditor
+              user={{
+                _id: selectedRow.userId,
+                name: selectedRow.name,
+                email: selectedRow.email,
+                roles: selectedRow.roles,
+                status: selectedRow.status,
+                hasEmployeeRecord: !!selectedRow.employee,
+              }}
+              onClose={() => setAccess(false)}
+              onFeedback={(f) => setFeedback(f.text)}
+            />
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+function Assignment({
+  row,
+  departments,
+}: {
+  row: NonNullable<Row["employee"]>;
+  departments: Directory["departments"];
+}) {
+  const assign = useAction(api.staffPermissions.assign);
+  const [message, setMessage] = useState("");
+  async function save(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    try {
+      await assign({
+        id: row.id,
+        role: f.get("role") as Role,
+        departmentId: f.get("department") as Id<"departments">,
+      });
+      setMessage("Assignment saved.");
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Could not save.");
+    }
+  }
+  return (
+    <form onSubmit={save} className="mb-4 grid gap-3 sm:grid-cols-2">
+      <label className={field}>
+        School role
+        <select className={inputClass} name="role" defaultValue={row.role}>
+          {options}
+        </select>
+      </label>
+      <label className={field}>
+        Department
+        <select className={inputClass} name="department" defaultValue={row.departmentId}>
+          {departments.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button className={primaryButtonClass}>Save assignment</button>
+      <p role="status">{message}</p>
+    </form>
+  );
+}
+
+function Invitations({
+  data,
+  issued,
+  setIssued,
+}: {
+  data: Directory;
+  issued: IssuedCode;
+  setIssued: (value: IssuedCode) => void;
+}) {
+  const create = useAction(api.staffPermissions.createEmployee),
+    invite = useAction(api.staffPermissions.invitation);
+
+  const [message, setMessage] = useState(""),
+    [busy, setBusy] = useState(false);
+  async function register(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy) return;
+    const form = e.currentTarget,
+      f = new FormData(form);
+    setBusy(true);
+    try {
+      await create({
+        name: String(f.get("name")),
+        designation: String(f.get("job")),
+        email: String(f.get("email")),
+        staffNumber: String(f.get("number") || ""),
+        role: f.get("role") as Role,
+        departmentId: f.get("department") as Id<"departments">,
+      });
+      form.reset();
+      setMessage("Employee verified. You can now create their invitation.");
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Could not verify employee.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function issue(id: Id<"employees">, revoke: boolean) {
+    if (busy) return;
+    setBusy(true);
+    setIssued(null);
+    setMessage("");
+    try {
+      const code = Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) =>
+        n.toString(16).padStart(2, "0"),
+      ).join("");
+      const digest = Array.from(
+        new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code))),
+        (n) => n.toString(16).padStart(2, "0"),
+      ).join("");
+      await invite({ id, digest: revoke ? null : digest });
+      if (revoke) setMessage("Invitation cancelled.");
+      else setIssued({ id, code });
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Could not update invitation.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className={panel}>
+      <h2 className="text-xl font-extrabold">Verify an employee</h2>
+      <form className="my-4 grid gap-3 sm:grid-cols-2" onSubmit={register}>
+        {[
+          ["name", "Employee name"],
+          ["email", "Verified email"],
+          ["number", "Staff ID (optional)"],
+          ["job", "Job title"],
+        ].map(([key, label]) => (
+          <label key={key} className={field}>
+            {label}
+            <input
+              className={inputClass}
+              name={key}
+              type={key === "email" ? "email" : "text"}
+              required={key !== "number"}
+            />
+          </label>
+        ))}
+        <label className={field}>
+          Role
+          <select className={inputClass} name="role" defaultValue="staff">
+            {options}
+          </select>
+        </label>
+        <label className={field}>
+          Department
+          <select className={inputClass} name="department" required defaultValue="">
+            <option value="">Choose department</option>
+            {data.departments.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="sm:col-span-2">
+          <input type="checkbox" required /> I checked this employee, email and assignment against school
+          records.
+        </label>
+        <button disabled={busy} className={primaryButtonClass}>
+          Add verified employee
+        </button>
+      </form>
+      <h3 className="mt-6 font-extrabold">Waiting to join</h3>
+      <p className="my-2 text-sm">
+        Give the code privately to the employee. They sign in and enter it in My staff workspace. Codes expire
+        after seven days.
+      </p>
+      {data.rows
+        .filter((r) => r.employee && !r.userId)
+        .map((r) => (
+          <div key={r.id} className="space-y-2 border-t py-3">
+            <strong>{r.name}</strong>
+            <p className="text-sm">{r.email}</p>
+            <button
+              className={secondaryButtonClass}
+              disabled={busy}
+              onClick={() => issue(r.employee!.id, false)}
+            >
+              {r.employee?.expiresAt ? "Replace code" : "Create code"}
+            </button>
+            {r.employee?.expiresAt && (
+              <button
+                disabled={busy}
+                className={secondaryButtonClass}
+                onClick={() => issue(r.employee!.id, true)}
+              >
+                Cancel invitation
+              </button>
+            )}
+            {issued?.id === r.employee?.id && issued && (
+              <div aria-live="polite" className="rounded-xl bg-slate-50 p-3 break-all">
+                <p>Open /admin/my-work and enter this code</p>
+                <code>{issued.code}</code>
+              </div>
+            )}
+          </div>
+        ))}
+      <p role="status">{message}</p>
+    </section>
+  );
+}
+
+function ProgramAssignments({ data }: { data: Directory }) {
+  const assign = useAction(api.staffPermissions.assignProgram);
+  const [message, setMessage] = useState("");
+  return (
+    <section className={panel}>
+      <h2 className="font-extrabold">Programme responsibilities</h2>
+      <p className="my-3 text-sm">Choose which department may update each programme summary.</p>
+      {data.programs.map((p) => (
+        <form
+          key={p.id}
+          className="mb-3 flex flex-wrap items-end gap-3"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const value = new FormData(e.currentTarget).get("department");
+            try {
+              await assign({ id: p.id, departmentId: (value as Id<"departments">) || null });
+              setMessage("Programme assignment saved.");
+            } catch (err) {
+              setMessage(err instanceof Error ? err.message : "Could not save.");
+            }
+          }}
+        >
+          <label className={field}>
+            {p.name}
+            <select name="department" className={inputClass} defaultValue={p.departmentId ?? ""}>
+              <option value="">Unassigned</option>
+              {data.departments.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button className={secondaryButtonClass}>Save assignment</button>
+        </form>
+      ))}
+      <p role="status">{message}</p>
+    </section>
+  );
+}

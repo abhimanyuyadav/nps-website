@@ -11,6 +11,7 @@ const collections = {
   "admin:listContent": "content",
   "admin:listJobs": "jobs",
   "admin:listUsers": "users",
+  "staffPermissions:directory": "employees",
   "admin:getStaffRecord": "users",
   "admin:listSubmissions": "submissions",
   "admin:getSubmission": "submissions",
@@ -63,7 +64,9 @@ export const read = mutation({
   handler: async (ctx, { source, params }) => {
     const actor = await requireUser(ctx);
     const result = await fetchRecords(ctx, source, params);
-    const rows: Row[] = result?.page ?? (result ? [result.conversation ?? result] : []);
+    const rows: Row[] = source === "staffPermissions:directory"
+      ? result.rows.map((row: {id:string}) => ({_id:row.id}))
+      : result?.page ?? (result ? [result.conversation ?? result] : []);
     const collection = collections[sourceName(source)];
     const entityType = collection === "jobs" ? collection : params.type ?? collection;
     for (const row of rows) {

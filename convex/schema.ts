@@ -3,6 +3,8 @@ import { field as schoolField, formState } from "./lib/schoolFormFields";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
+export const employeeRole = v.union(v.literal("hod"), v.literal("coordinator"), v.literal("teacher"), v.literal("staff"));
+
 export const roleValidator = v.union(
   v.literal("admin"),
   v.literal("publisher"),
@@ -159,6 +161,22 @@ export default defineSchema({
     currentTime: v.number(),
     updatedAt: v.number(),
   }).index("by_singleton_key", ["singletonKey"]),
+
+  employees: defineTable({
+    name: v.string(),
+    email: v.string(),
+    staffNumber: v.optional(v.string()),
+    designation: v.string(),
+    departmentId: v.id("departments"),
+    role: employeeRole,
+    userId: v.optional(v.id("users")),
+    verifiedBy: v.id("users"),
+    verifiedAt: v.number(),
+    invitationHash: v.optional(v.string()),
+    expiresAt: v.optional(v.number()),
+  }).index("by_email", ["email"]).index("by_number", ["staffNumber"])
+    .index("by_user", ["userId"]).index("by_department", ["departmentId"])
+    .index("by_invitation", ["invitationHash"]),
 
   users: defineTable({
     clerkUserId: v.string(),
@@ -414,6 +432,7 @@ export default defineSchema({
     .searchIndex("search_summary", { searchField: "summary", filterFields: ["status"] }),
 
   programs: defineTable({
+    departmentId: v.optional(v.id("departments")),
     slug: v.string(),
     name: v.string(),
     shortDescription: v.string(),
@@ -428,6 +447,7 @@ export default defineSchema({
     seo: seoValidator,
     ...publicationFields,
   })
+    .index("by_department", ["departmentId"])
     .index("by_slug", ["slug"])
     .index("by_status", ["status"])
     .index("by_hero_image_id", ["heroImageId"])

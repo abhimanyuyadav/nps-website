@@ -337,7 +337,7 @@ export const adminNavigation: NavigationGroup[] = [
     description: "Access, security and configuration",
     items: [
       {
-        label: "Users & roles",
+        label: "Staff & Permissions",
         href: "/admin/users",
         icon: Users,
         roles: [...ADMIN_ACCESS_ROLES.adminOnly],
@@ -682,7 +682,10 @@ function RoleAwareNavigation({
       </div>
     );
   }
-  return <NavigationLinks pathname={pathname} onNavigate={onNavigate} roles={roles} collapsed={collapsed} />;
+  return <>
+    {user?.employeeRole ? <Link href="/admin/my-work" onClick={onNavigate} className="block rounded-xl px-3 py-3 text-sm font-bold text-white">My staff workspace</Link> : null}
+    <NavigationLinks pathname={pathname} onNavigate={onNavigate} roles={roles} collapsed={collapsed} />
+  </>;
 }
 
 function NavigationLinks({

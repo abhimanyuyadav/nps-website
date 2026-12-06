@@ -1,0 +1,93 @@
+import { describe, expect, it, vi, afterEach } from "vitest";
+import { render, screen, fireEvent, cleanup, within } from "@testing-library/react";
+import { StaffDirectory } from "@/components/admin/staff-directory";
+
+const sample = vi.hoisted(() => ({
+  _id: "staff-directory",
+  programs: [],
+  departments: [
+    { id: "science", name: "Science" },
+    { id: "english", name: "English" },
+  ],
+  rows: [
+    {
+      id: "principal",
+      userId: "principal",
+      name: "Sample Principal",
+      email: "principal@example.test",
+      status: "active",
+      roles: ["admin"],
+      employee: null,
+    },
+    {
+      id: "teacher",
+      userId: "teacher",
+      name: "Sample Teacher",
+      email: "teacher@example.test",
+      status: "active",
+      roles: [],
+      employee: {
+        id: "e1",
+        role: "teacher",
+        departmentId: "science",
+        designation: "Teacher",
+        staffNumber: "TEST-12",
+        verified: true,
+      },
+    },
+    {
+      id: "pending",
+      userId: null,
+      name: "Sample Coordinator",
+      email: "invite@example.test",
+      status: "pending",
+      roles: [],
+      employee: {
+        id: "e2",
+        role: "coordinator",
+        departmentId: "english",
+        designation: "Coordinator",
+        verified: true,
+      },
+    },
+  ],
+}));
+vi.mock("@/components/admin/use-record-access", () => ({ useRecordDetail: () => sample }));
+vi.mock("convex/react", () => ({ useAction: () => vi.fn(), useMutation: () => vi.fn() }));
+afterEach(cleanup);
+
+describe("Staff directory", () => {
+  it("filters by department, status, role and employee ID", () => {
+    render(<StaffDirectory />);
+    fireEvent.change(screen.getByRole("textbox", { name: "Search staff" }), { target: { value: "TEST-12" } });
+    expect(screen.getByRole("button", { name: "Manage Sample Teacher" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Manage Sample Principal" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Filter by department"), { target: { value: "english" } });
+    expect(screen.getByText("No matching staff.")).toBeVisible();
+    fireEvent.change(screen.getByRole("textbox", { name: "Search staff" }), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Filter by status"), { target: { value: "pending" } });
+    fireEvent.change(screen.getByLabelText("Filter by role"), { target: { value: "coordinator" } });
+    expect(screen.getByRole("button", { name: "Manage Sample Coordinator" })).toBeVisible();
+  });
+  it("opens invitation management and requires the employee verification checkbox", () => {
+    render(<StaffDirectory />);
+    fireEvent.click(screen.getByRole("button", { name: /^\+ Invite staff/ }));
+    expect(screen.getByRole("checkbox")).toBeRequired();
+    expect(screen.getByRole("button", { name: "Create code" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Activity history" })).toHaveAttribute("href", "/admin/audit");
+  });
+  it("shows the five role explanations and department navigation", () => {
+    render(<StaffDirectory />);
+    fireEvent.click(screen.getByRole("button", { name: "Roles & permissions" }));
+    for (const role of ["Super Admin", "Head of Department", "Coordinator", "Teacher", "General Staff"])
+      expect(screen.getByText(role, { exact: true })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Departments" }));
+    fireEvent.click(screen.getByRole("button", { name: /Science.*assigned/ }));
+    expect(screen.getByLabelText("Filter by department")).toHaveValue("science");
+    expect(
+      within(screen.getByRole("navigation", { name: "Staff sections" })).getByRole("button", {
+        name: "Staff directory",
+      }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+});

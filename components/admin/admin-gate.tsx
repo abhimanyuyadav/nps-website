@@ -128,6 +128,9 @@ function AuthenticatedGate({
 
   const userRoles = Array.isArray(user.roles) ? user.roles.map(String) : [];
 
+  if (!allowPending && userRoles.length === 0 && user.employeeRole) {
+    return <Link className="font-bold text-sky-800 underline" href="/admin/my-work">Open my staff workspace</Link>;
+  }
   if (!allowPending && userRoles.length === 0) {
     return <AdminApprovalPendingState />;
   }
@@ -203,7 +206,8 @@ export function AdminApprovalPendingState() {
       </h1>
       <p className="mt-3 text-sm leading-6 text-slate-600 sm:text-base">
         Your sign-in was successful, but this account has not yet been approved for an administration role.
-        Please wait for an administrator to review your account, or contact the school administrator if you
+        If you have an invitation, <Link className="underline" href="/admin/my-work">enter your invitation code</Link>.
+        Otherwise, please wait for an administrator to review your account, or contact the school administrator if you
         need access urgently.
       </p>
       <p className="mt-4 rounded-2xl bg-sky-50 px-4 py-3 text-sm leading-6 font-semibold text-sky-950">

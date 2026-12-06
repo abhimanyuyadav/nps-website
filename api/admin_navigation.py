@@ -7,6 +7,7 @@ from http.server import BaseHTTPRequestHandler
 
 # Keys identify pages in the staff menu. Longer phrases resolve common editing tasks.
 ALIASES = {
+    "my-work": "my staff workspace|my workspace|my profile|my department|मेरो प्रोफाइल|मेरो विभाग",
     "dashboard": "dashboard|admin home|ड्यासबोर्ड|मुख्य पृष्ठ",
     "website": "edit website|website editor|open the editor|open editor|सम्पादक खोल्नुहोस्|वेबसाइट सम्पादन|वेबसाइट",
     "home-sections": "Edit homepage words and images|homepage sections|home sections|मुखपृष्ठका खण्डहरू|मुखपृष्ठ खण्ड",
@@ -18,7 +19,7 @@ ALIASES = {
     "testimonials": "Edit comments from the school community|testimonials|testimonial|प्रतिक्रिया|प्रशंसापत्र",
     "programs": "Manage programmes|programmes|programs|academic program|academic programmes|शैक्षिक कार्यक्रम",
     "departments": "Manage departments|department|departments|विभाग|विभागहरू|डिपार्टमेन्ट|डिपार्टमेंट",
-    "teachers": "Manage teacher profiles|teachers|teacher|teacher phone|staff directory|शिक्षक|शिक्षकहरू|शिक्षकको फोन|शिक्षकको नम्बर",
+    "teachers": "Manage teacher profiles|teachers|teacher|teacher phone|शिक्षक|शिक्षकहरू|शिक्षकको फोन|शिक्षकको नम्बर",
     "facilities": "Manage facilities|facilities|facility|सुविधा|सुविधाहरू",
     "gallery": "Manage gallery albums|gallery albums|gallery photos|gallery|photo gallery|ग्यालरी|फोटो ग्यालरी",
     "media": "Manage images and files|media library|media|मिडिया|मिडिया लाइब्रेरी",
@@ -36,7 +37,7 @@ ALIASES = {
     "newsletter": "newsletter|subscribers|न्युजलेटर|न्यूजलेटर",
     "ai": "ai assistant|ai settings|ai|एआई सहायक|एआई",
     "jobs": "background jobs|failed job|failed jobs|jobs|पृष्ठभूमिका कामहरू|असफल काम",
-    "users": "users roles|users and roles|user roles|users|staff access|प्रयोगकर्ता|कर्मचारी अनुमति",
+    "users": "staff and permissions|staff permissions|staff directory|invite staff|users roles|users and roles|user roles|users|staff access|प्रयोगकर्ता|कर्मचारी अनुमति",
     "audit": "activity history|audit log|audit|activity log|अडिट लग|गतिविधि विवरण",
     "settings": "Edit school and site settings|site settings|settings|सेटिङ|सेटिङहरू",
     "bootstrap": "initial setup|first admin setup|bootstrap|प्रारम्भिक सेटअप",

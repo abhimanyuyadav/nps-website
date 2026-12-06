@@ -3,7 +3,7 @@ import { mutation, query, type QueryCtx } from "./_generated/server";
 import { currentUser, delegatedStaffRoles, isClerkStaffIdentity, requireClerkStaffIdentity } from "./lib/auth";
 import { normalizedEmail, plainText } from "./lib/input";
 import { writeAudit } from "./lib/audit";
-import { roleValidator, userStatusValidator } from "./schema";
+import { employeeRole, roleValidator, userStatusValidator } from "./schema";
 
 const BOOTSTRAP_USER_SCAN_LIMIT = 1_000;
 
@@ -22,6 +22,7 @@ const currentUserValidator = v.object({
   name: v.string(),
   imageUrl: v.optional(v.string()),
   phone: v.optional(v.string()),
+  employeeRole: v.optional(employeeRole),
   roles: v.array(roleValidator),
   status: userStatusValidator,
   lastLoginAt: v.optional(v.number()),
@@ -40,6 +41,7 @@ export const current = query({
       name: user.name,
       imageUrl: user.imageUrl,
       phone: user.phone,
+      employeeRole: user.status === "active" && (!user.roles.length || user.roles.includes("admin")) ? (await ctx.db.query("employees").withIndex("by_user", q=>q.eq("userId",user._id)).unique())?.role : undefined,
       roles: user.roles,
       status: user.status,
       lastLoginAt: user.lastLoginAt,

@@ -16,7 +16,7 @@ import { archiveRequest } from "./use-record-access";
 export function AskAdmin({ menu }: { menu: MenuPage[] }) {
   const { isSignedIn, userId } = useAuth();
   const staff = useQuery(api.users.current, isSignedIn ? {} : "skip");
-  const active = staff?.clerkUserId === userId && staff?.status === "active" && staff.roles.length > 0;
+  const active = staff?.clerkUserId === userId && staff?.status === "active" && (staff.roles.length > 0 || !!staff.employeeRole);
   const bootstrap = useQuery(
     api.users.bootstrapEligibility,
     isSignedIn && staff !== undefined && !active ? {} : "skip",
@@ -85,7 +85,8 @@ function CommandDialog({ menu, userId, close }: Props & { close: () => void }) {
       const roles = staff?.status === "active" && staff.clerkUserId === userId ? staff.roles : [];
       const eligible =
         !roles.length && (await primary.query(api.users.bootstrapEligibility, {})).status === "eligible";
-      const pages = destinations(menu, roles, eligible, intent);
+      const hasWorkspace = staff?.status === "active" && staff.clerkUserId === userId && !!staff.employeeRole;
+      const pages = destinations(menu, roles, eligible, intent, hasWorkspace);
       if (!current()) return;
       if (pages.length === 1 && !intent.directory) {
         if (intent.applicationId) {

@@ -5,8 +5,8 @@ export default function UsersPage() {
     <>
       <PageHeading
         eyebrow="Staff accounts"
-        title="Users and roles"
-        description="Choose what each staff member can do and suspend access when needed."
+        title="Staff & Permissions"
+        description="Manage school staff, departments, invitations and access."
       />
       <UsersManager />
     </>
