@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup, within } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { StaffDirectory } from "@/components/admin/staff-directory";
 
 const sample = vi.hoisted(() => ({
@@ -62,6 +62,7 @@ describe("Staff directory", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Search staff" }), { target: { value: "TEST-12" } });
     expect(screen.getByRole("button", { name: "Manage Sample Teacher" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Manage Sample Principal" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     fireEvent.change(screen.getByLabelText("Filter by department"), { target: { value: "english" } });
     expect(screen.getByText("No matching staff.")).toBeVisible();
     fireEvent.change(screen.getByRole("textbox", { name: "Search staff" }), { target: { value: "" } });
@@ -71,24 +72,37 @@ describe("Staff directory", () => {
   });
   it("opens invitation management and requires the employee verification checkbox", () => {
     render(<StaffDirectory />);
-    fireEvent.click(screen.getByRole("button", { name: /^\+ Invite staff/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Invite staff" }));
     expect(screen.getByRole("checkbox")).toBeRequired();
+    fireEvent.click(screen.getByRole("button", { name: /Waiting to join/ }));
     expect(screen.getByRole("button", { name: "Create code" })).toBeVisible();
-    expect(screen.getByRole("link", { name: "Activity history" })).toHaveAttribute("href", "/admin/audit");
   });
   it("shows the five role explanations and department navigation", () => {
     render(<StaffDirectory />);
+    fireEvent.click(screen.getByRole("button", { name: "More staff tools" }));
+    expect(screen.getByRole("link", { name: "Activity history" })).toHaveAttribute("href", "/admin/audit");
     fireEvent.click(screen.getByRole("button", { name: "Roles & permissions" }));
     for (const role of ["Super Admin", "Head of Department", "Coordinator", "Teacher", "General Staff"])
       expect(screen.getByText(role, { exact: true })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Back to staff list" }));
+    fireEvent.click(screen.getByRole("button", { name: "More staff tools" }));
     fireEvent.click(screen.getByRole("button", { name: "Departments" }));
     fireEvent.click(screen.getByRole("button", { name: /Science.*assigned/ }));
     expect(screen.getByLabelText("Filter by department")).toHaveValue("science");
-    expect(
-      within(screen.getByRole("navigation", { name: "Staff sections" })).getByRole("button", {
-        name: "Staff directory",
-      }),
-    ).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Filters (1)" })).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(screen.getByRole("button", { name: "Manage Sample Principal" })).toBeVisible();
+  });
+  it("opens one staff record at a time and keeps the search when returning", () => {
+    render(<StaffDirectory />);
+    expect(screen.queryByRole("combobox", { name: "Filter by status" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
+    fireEvent.change(screen.getByRole("textbox", { name: "Search staff" }), { target: { value: "Teacher" } });
+    fireEvent.click(screen.getByRole("button", { name: "Manage Sample Teacher" }));
+    expect(screen.queryByRole("textbox", { name: "Search staff" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Edit account access and status" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Back to staff list" }));
+    expect(screen.getByRole("textbox", { name: "Search staff" })).toHaveValue("Teacher");
   });
   it.each([true, false])(
     "shares the workspace and single-use code when clipboard access is %s",
@@ -99,7 +113,8 @@ describe("Staff directory", () => {
       vi.stubGlobal("navigator", Object.create(navigator, { clipboard: { value: { writeText } } }));
       try {
         render(<StaffDirectory />);
-        fireEvent.click(screen.getByRole("button", { name: /^\+ Invite staff/ }));
+        fireEvent.click(screen.getByRole("button", { name: "Invite staff" }));
+        fireEvent.click(screen.getByRole("button", { name: /Waiting to join/ }));
         fireEvent.click(screen.getByRole("button", { name: "Create code" }));
         fireEvent.click(await screen.findByRole("button", { name: "Copy invitation" }));
         const [text] = writeText.mock.calls[0];

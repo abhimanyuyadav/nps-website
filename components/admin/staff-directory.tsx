@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useAction } from "convex/react";
 import { makeFunctionReference, type FunctionReturnType } from "convex/server";
-import { Users, UserCheck, Clock, PauseCircle, Building2 } from "lucide-react";
+import { ArrowLeft, ListFilter, Search } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { api, type internal } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -51,6 +51,8 @@ export function StaffDirectory() {
   const [role, setRole] = useState("");
   const [dept, setDept] = useState("");
   const [status, setStatus] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [access, setAccess] = useState(false);
@@ -82,7 +84,16 @@ export function StaffDirectory() {
       {d.name}
     </option>
   ));
+  const filterCount = [role, dept, status].filter(Boolean).length;
+  function openSection(section: (typeof tabs)[number]) {
+    setSelected(null);
+    setAccess(false);
+    setToolsOpen(false);
+    setFeedback("");
+    setTab(section);
+  }
   function showDept(id: string) {
+    setFiltersOpen(true);
     setDept(id);
     setRole("");
     setSearch("");
@@ -92,53 +103,55 @@ export function StaffDirectory() {
   }
   return (
     <div className="space-y-5">
-      <div className="flex justify-end">
-        <button className={primaryButtonClass} onClick={() => setTab("Invitations")}>
-          + Invite staff
+      {(tab !== "Staff directory" || selectedRow) && (
+        <button className={secondaryButtonClass} onClick={() => openSection("Staff directory")}>
+          <ArrowLeft aria-hidden size={16} /> Back to staff list
         </button>
-      </div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[
-          ["Total staff", rows.length, Users],
-          ["Active", rows.filter((r) => r.status === "active").length, UserCheck],
-          ["Pending", rows.filter((r) => r.status === "pending").length, Clock],
-          ["Suspended", rows.filter((r) => r.status === "suspended").length, PauseCircle],
-        ].map(([label, count, Icon]) => {
-          const Symbol = Icon as typeof Users;
-          return (
-            <div key={String(label)} className={panel + " flex items-center gap-3"}>
-              <Symbol aria-hidden className="shrink-0 text-sky-700" />
-              <div>
-                <strong className="block text-2xl">{String(count)}</strong>
-                <span className="text-xs font-semibold text-slate-600">{String(label)}</span>
+      )}
+      {feedback && <p role="status">{feedback}</p>}
+      {tab === "Staff directory" && !selectedRow && (
+        <section className={panel}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-xl font-extrabold">
+              Staff list <span className="ml-1 text-sm font-normal text-slate-600">({rows.length})</span>
+            </h2>
+            <button className={primaryButtonClass} onClick={() => openSection("Invitations")}>
+              Invite staff
+            </button>
+          </div>
+          <nav className="mt-1" aria-label="Staff sections">
+            <button
+              type="button"
+              aria-expanded={toolsOpen}
+              aria-controls="staff-tools"
+              className="py-2 text-sm font-bold text-sky-800"
+              onClick={() => setToolsOpen(!toolsOpen)}
+            >
+              More staff tools
+            </button>
+            <div id="staff-tools" hidden={!toolsOpen}>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button className={secondaryButtonClass} onClick={() => openSection("Departments")}>
+                  Departments
+                </button>
+                <button className={secondaryButtonClass} onClick={() => openSection("Roles & permissions")}>
+                  Roles &amp; permissions
+                </button>
+                <Link href="/admin/audit" className={secondaryButtonClass}>
+                  Activity history
+                </Link>
               </div>
             </div>
-          );
-        })}
-      </div>
-      <nav aria-label="Staff sections" className="flex flex-wrap gap-2">
-        {tabs.map((t) => (
-          <button
-            key={t}
-            aria-pressed={t === tab}
-            className={t === tab ? primaryButtonClass : secondaryButtonClass}
-            onClick={() => setTab(t)}
-          >
-            {t}
-          </button>
-        ))}
-        <Link href="/admin/audit" className={secondaryButtonClass}>
-          Activity history
-        </Link>
-      </nav>
-      {feedback && <p role="status">{feedback}</p>}
-      {tab === "Staff directory" && (
-        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,2.5fr)_minmax(14rem,1fr)]">
-          <section className={panel}>
-            <h2 className="text-xl font-extrabold">Staff directory</h2>
-            <div className="my-4 grid gap-2 sm:grid-cols-2">
+          </nav>
+          <div className="my-4 flex flex-wrap items-center gap-2">
+            <label className="relative min-w-0 grow basis-52">
+              <Search
+                size={16}
+                aria-hidden
+                className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-500"
+              />
               <input
-                className={inputClass}
+                className={inputClass + " pl-9"}
                 aria-label="Search staff"
                 placeholder="Search by name, ID or department"
                 value={search}
@@ -147,6 +160,19 @@ export function StaffDirectory() {
                   setPage(0);
                 }}
               />
+            </label>
+            <button
+              type="button"
+              aria-expanded={filtersOpen}
+              aria-controls="staff-filters"
+              className={secondaryButtonClass}
+              onClick={() => setFiltersOpen(!filtersOpen)}
+            >
+              <ListFilter size={16} aria-hidden /> Filters{filterCount ? ` (${filterCount})` : ""}
+            </button>
+          </div>
+          <div id="staff-filters" hidden={!filtersOpen}>
+            <div className="mb-4 grid gap-2 sm:grid-cols-3">
               <select
                 className={inputClass}
                 aria-label="Filter by role"
@@ -187,47 +213,61 @@ export function StaffDirectory() {
                 <option value="">All statuses</option>
                 {["Active", "Pending", "Suspended"].map((s) => (
                   <option key={s} value={s.toLowerCase()}>
-                    {s}
+                    {s} ({rows.filter((r) => r.status === s.toLowerCase()).length})
                   </option>
                 ))}
               </select>
             </div>
-            <div className="divide-y divide-slate-100">
-              {filtered.slice(activePage * 10, activePage * 10 + 10).map((r) => (
-                <div key={r.id} className="grid items-center gap-2 py-4 sm:grid-cols-[1.2fr_1fr_auto]">
-                  <div className="min-w-0">
-                    <strong className="block break-words">{r.name}</strong>
-                    <small>
-                      {r.employee?.staffNumber || (r.employee ? "Verified employee" : "Existing account")}
-                    </small>
-                  </div>
-                  <div className="text-sm">
-                    {[
-                      ...r.roles.map((k) => names[k]),
-                      ...(!r.roles.length && r.employee ? [names[r.employee.role]] : []),
-                    ].join(", ") || "Awaiting approval"}
-                    <small className="block">{departmentName(r.employee?.departmentId)}</small>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <AccountStatus value={r.status} />
-                    <button
-                      aria-label={"Manage " + r.name}
-                      className={secondaryButtonClass}
-                      onClick={() => {
-                        setSelected(r.id);
-                        setAccess(false);
-                      }}
-                    >
-                      Manage
-                    </button>
-                  </div>
+            {filterCount > 0 && (
+              <button
+                type="button"
+                className="mb-3 text-sm font-bold text-sky-800 underline"
+                onClick={() => {
+                  setRole("");
+                  setDept("");
+                  setStatus("");
+                  setPage(0);
+                }}
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+          <div className="divide-y divide-slate-100">
+            {filtered.slice(activePage * 10, activePage * 10 + 10).map((r) => (
+              <div key={r.id} className="grid items-center gap-2 py-4 sm:grid-cols-[1.2fr_1fr_auto]">
+                <div className="min-w-0">
+                  <strong className="block break-words">{r.name}</strong>
+                  {r.employee?.staffNumber && <small>{r.employee.staffNumber}</small>}
                 </div>
-              ))}
-            </div>
-            {!filtered.length && <p>No matching staff.</p>}
+                <div className="text-sm">
+                  {[
+                    ...r.roles.map((k) => names[k]),
+                    ...(!r.roles.length && r.employee ? [names[r.employee.role]] : []),
+                  ].join(", ") || "Awaiting approval"}
+                  <small className="block">{departmentName(r.employee?.departmentId)}</small>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <AccountStatus value={r.status} />
+                  <button
+                    aria-label={"Manage " + r.name}
+                    className={secondaryButtonClass}
+                    onClick={() => {
+                      setSelected(r.id);
+                      setAccess(false);
+                    }}
+                  >
+                    Manage
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+          {!filtered.length && <p>No matching staff.</p>}
+          {lastPage > 0 && (
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
               <span>
-                {filtered.length} matching · Page {activePage + 1} of {lastPage + 1}
+                {filtered.length} matching Â· Page {activePage + 1} of {lastPage + 1}
               </span>
               <div className="flex gap-2">
                 <button
@@ -246,57 +286,8 @@ export function StaffDirectory() {
                 </button>
               </div>
             </div>
-          </section>
-          <aside className="space-y-4">
-            <section className={panel}>
-              <h2 className="flex items-center gap-2 font-extrabold">
-                <Building2 size={19} /> Department overview
-              </h2>
-              {departments.slice(0, 4).map((d) => (
-                <button
-                  key={d.id}
-                  className="block w-full border-b border-slate-100 py-3 text-left text-sm font-semibold"
-                  onClick={() => showDept(d.id)}
-                >
-                  {d.name}
-                  <small className="block">
-                    {rows.filter((r) => r.employee?.departmentId === d.id).length} staff assigned
-                  </small>
-                  <small className="block text-slate-600">
-                    Head ·{" "}
-                    {rows
-                      .filter(
-                        (r) =>
-                          r.status === "active" &&
-                          !r.roles.length &&
-                          r.employee?.departmentId === d.id &&
-                          r.employee.role === "hod",
-                      )
-                      .map((r) => r.name)
-                      .join(", ") || "Unassigned"}
-                  </small>
-                </button>
-              ))}
-              <button className="mt-3 font-bold text-sky-800" onClick={() => setTab("Departments")}>
-                View all departments
-              </button>
-            </section>
-            <section className={panel}>
-              <h2 className="font-extrabold">Quick actions</h2>
-              <div className="mt-3 grid gap-2">
-                <button className={secondaryButtonClass} onClick={() => setTab("Invitations")}>
-                  Add an employee
-                </button>
-                <button className={secondaryButtonClass} onClick={() => setTab("Roles & permissions")}>
-                  See role permissions
-                </button>
-                <Link className={secondaryButtonClass} href="/admin/audit">
-                  View staff activity
-                </Link>
-              </div>
-            </section>
-          </aside>
-        </div>
+          )}
+        </section>
       )}
       {tab === "Departments" && (
         <section className={panel}>
@@ -312,7 +303,20 @@ export function StaffDirectory() {
               key={d.id}
               onClick={() => showDept(d.id)}
             >
-              {d.name} · {rows.filter((r) => r.employee?.departmentId === d.id).length} assigned
+              {d.name} Â· {rows.filter((r) => r.employee?.departmentId === d.id).length} assigned
+              <small className="block text-slate-600">
+                Head Â·{" "}
+                {rows
+                  .filter(
+                    (r) =>
+                      r.status === "active" &&
+                      !r.roles.length &&
+                      r.employee?.departmentId === d.id &&
+                      r.employee.role === "hod",
+                  )
+                  .map((r) => r.name)
+                  .join(", ") || "Unassigned"}
+              </small>
             </button>
           ))}
         </section>
@@ -323,7 +327,7 @@ export function StaffDirectory() {
           <h2 className="font-extrabold">What each role can do</h2>
           {Object.entries(descriptions).map(([k, v]) => (
             <p key={k} className="border-b border-slate-100 py-3 text-sm">
-              <strong>{names[k as keyof typeof descriptions]}</strong> · {v}
+              <strong>{names[k as keyof typeof descriptions]}</strong> Â· {v}
             </p>
           ))}
           <p className="mt-4 text-sm">
@@ -336,16 +340,13 @@ export function StaffDirectory() {
         <section key={selectedRow.id} className={panel}>
           <div className="flex justify-between">
             <h2 className="text-xl font-extrabold">{selectedRow.name}</h2>
-            <button onClick={() => setSelected(null)} className={secondaryButtonClass}>
-              Close
-            </button>
           </div>
           <p className="my-3 break-all">{selectedRow.email}</p>
           {selectedRow.userId && (
             <p className="mb-3 text-sm text-slate-600">
-              Last sign-in ·{" "}
+              Last sign-in Â·{" "}
               {details === undefined
-                ? "Loading…"
+                ? "Loadingâ€¦"
                 : typeof details?.lastLoginAt === "number"
                   ? new Date(details.lastLoginAt).toLocaleDateString()
                   : "No sign-in recorded"}
@@ -485,6 +486,8 @@ function Invitations({
 
   const [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
+  const waiting = data.rows.filter((r) => r.employee && !r.userId);
+  const [showWaiting, setShowWaiting] = useState(false);
   async function register(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
@@ -501,6 +504,7 @@ function Invitations({
         departmentId: f.get("department") as Id<"departments">,
       });
       form.reset();
+      setShowWaiting(true);
       setMessage("Employee verified. You can now create their invitation.");
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Could not verify employee.");
@@ -579,35 +583,49 @@ function Invitations({
         </button>
       </form>
       <p role="status">{message}</p>
-      <h3 className="mt-6 font-extrabold">Waiting to join</h3>
-      <p className="my-2 text-sm">Codes last seven days. Replacing a code cancels the old one.</p>
-      {data.rows
-        .filter((r) => r.employee && !r.userId)
-        .map((r) => (
-          <div key={r.id} className="space-y-2 border-t py-3">
-            <strong>{r.name}</strong>
-            <p className="text-sm">{r.email}</p>
-            <button
-              className={secondaryButtonClass}
-              disabled={busy}
-              onClick={() => issue(r.employee!.id, false)}
-            >
-              {r.employee?.expiresAt ? "Replace code" : "Create code"}
-            </button>
-            {r.employee?.expiresAt && (
-              <button
-                disabled={busy}
-                className={secondaryButtonClass}
-                onClick={() => issue(r.employee!.id, true)}
-              >
-                Cancel invitation
-              </button>
-            )}
-            {issued?.id === r.employee?.id && issued && (
-              <ShareInvitation key={issued.code} email={r.email} code={issued.code} />
-            )}
-          </div>
-        ))}
+      <button
+        type="button"
+        aria-expanded={showWaiting}
+        aria-controls="waiting-employees"
+        onClick={() => setShowWaiting(!showWaiting)}
+        className={secondaryButtonClass}
+      >
+        Waiting to join ({waiting.length})
+      </button>
+      <div id="waiting-employees" hidden={!showWaiting}>
+        {waiting.length === 0 ? (
+          <p className="mt-2 text-sm">No employees are waiting to join.</p>
+        ) : (
+          <>
+            <p className="my-2 text-sm">Codes last seven days. Replacing a code cancels the old one.</p>
+            {waiting.map((r) => (
+              <div key={r.id} className="space-y-2 border-t py-3">
+                <strong>{r.name}</strong>
+                <p className="text-sm">{r.email}</p>
+                <button
+                  className={secondaryButtonClass}
+                  disabled={busy}
+                  onClick={() => issue(r.employee!.id, false)}
+                >
+                  {r.employee?.expiresAt ? "Replace code" : "Create code"}
+                </button>
+                {r.employee?.expiresAt && (
+                  <button
+                    disabled={busy}
+                    className={secondaryButtonClass}
+                    onClick={() => issue(r.employee!.id, true)}
+                  >
+                    Cancel invitation
+                  </button>
+                )}
+                {issued?.id === r.employee?.id && issued && (
+                  <ShareInvitation key={issued.code} email={r.email} code={issued.code} />
+                )}
+              </div>
+            ))}
+          </>
+        )}
+      </div>
     </section>
   );
 }
