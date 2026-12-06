@@ -45,6 +45,7 @@ const options = schoolRoles.map((role) => (
 type IssuedCode = { id: string; code: string } | null;
 export function StaffDirectory() {
   const [issued, setIssued] = useState<IssuedCode>(null);
+  const [addedEmployee, setAddedEmployee] = useState<Id<"employees"> | null>(null);
   const data = useRecordDetail(ref, {});
   const [tab, setTab] = useState<(typeof tabs)[number]>("Staff directory");
   const [search, setSearch] = useState("");
@@ -86,6 +87,7 @@ export function StaffDirectory() {
   ));
   const filterCount = [role, dept, status].filter(Boolean).length;
   function openSection(section: (typeof tabs)[number]) {
+    setAddedEmployee(null);
     setSelected(null);
     setAccess(false);
     setToolsOpen(false);
@@ -335,7 +337,8 @@ export function StaffDirectory() {
           </p>
         </section>
       )}
-      {tab === "Invitations" && <Invitations data={data} issued={issued} setIssued={setIssued} />}
+      {tab === "Invitations" && <Invitations data={data} issued={issued} setIssued={setIssued}
+        addedEmployee={addedEmployee} setAddedEmployee={setAddedEmployee} />}
       {selectedRow && tab === "Staff directory" && (
         <section key={selectedRow.id} className={panel}>
           <div className="flex justify-between">
@@ -485,10 +488,14 @@ function Invitations({
   data,
   issued,
   setIssued,
+  addedEmployee,
+  setAddedEmployee,
 }: {
   data: Directory;
   issued: IssuedCode;
   setIssued: (value: IssuedCode) => void;
+  addedEmployee: Id<"employees"> | null;
+  setAddedEmployee: (id: Id<"employees"> | null) => void;
 }) {
   const create = useAction(api.staffPermissions.createEmployee),
     invite = useAction(api.staffPermissions.invitation);
@@ -496,7 +503,9 @@ function Invitations({
   const [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
   const waiting = data.rows.filter((r) => r.employee && !r.userId);
-  const [showWaiting, setShowWaiting] = useState(false);
+  const added = waiting.find((r) => r.employee?.id === addedEmployee);
+  const [showWaiting, setShowWaiting] = useState(!!issued || !!addedEmployee);
+  const [schoolRole, setSchoolRole] = useState<Role>("staff");
   async function register(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
@@ -504,17 +513,19 @@ function Invitations({
       f = new FormData(form);
     setBusy(true);
     try {
-      await create({
+      const id = await create({
         name: String(f.get("name")),
-        designation: String(f.get("job")),
+        designation: String(f.get("job") || "").trim() || names[schoolRole],
         email: String(f.get("email")),
         staffNumber: String(f.get("number") || ""),
-        role: f.get("role") as Role,
+        role: schoolRole,
         departmentId: f.get("department") as Id<"departments">,
       });
       form.reset();
+      setSchoolRole("staff");
+      setAddedEmployee(id);
       setShowWaiting(true);
-      setMessage("Employee verified. You can now create their invitation.");
+      setMessage("");
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Could not verify employee.");
     } finally {
@@ -545,52 +556,83 @@ function Invitations({
   }
   return (
     <section className={panel}>
-      <h2 className="text-xl font-extrabold">Add an employee</h2>
-      <p className="mt-2 text-sm text-slate-600">
-        Check their details first. Then create and share a code under Waiting to join.
-      </p>
-      <form className="my-4 grid gap-3 sm:grid-cols-2" onSubmit={register}>
-        {[
-          ["name", "Employee name"],
-          ["email", "Verified email"],
-          ["number", "Staff ID (optional)"],
-          ["job", "Job title"],
-        ].map(([key, label]) => (
-          <label key={key} className={field}>
-            {label}
-            <input
-              className={inputClass}
-              name={key}
-              type={key === "email" ? "email" : "text"}
-              required={key !== "number"}
-            />
-          </label>
-        ))}
-        <label className={field}>
-          Role
-          <select className={inputClass} name="role" defaultValue="staff">
-            {options}
-          </select>
-        </label>
-        <label className={field}>
-          Department
-          <select className={inputClass} name="department" required defaultValue="">
-            <option value="">Choose department</option>
-            {data.departments.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="sm:col-span-2">
-          <input type="checkbox" required /> I checked this employee, email and assignment against school
-          records.
-        </label>
-        <button disabled={busy} className={primaryButtonClass}>
-          Add verified employee
+      <h2 className="text-xl font-extrabold">{added ? "Invite " + added.name : "Add a staff member"}</h2>
+      {added ? (
+        <button
+          type="button"
+          className={secondaryButtonClass + " my-3"}
+          disabled={busy}
+          onClick={() => {
+            setAddedEmployee(null);
+            setMessage("");
+            setShowWaiting(false);
+          }}
+        >
+          Add another staff member
         </button>
-      </form>
+      ) : (
+        <form className="my-4 grid gap-3 sm:grid-cols-2" onSubmit={register}>
+          <label className={field}>
+            Full name
+            <input className={inputClass} name="name" maxLength={120} required />
+          </label>
+          <label className={field}>
+            Email used to sign in
+            <input className={inputClass} name="email" type="email" autoCapitalize="none" required />
+          </label>
+          <div>
+            <label className={field} htmlFor="invite-role">
+              Role
+            </label>
+            <select
+              id="invite-role"
+              className={inputClass}
+              name="role"
+              value={schoolRole}
+              aria-describedby="invite-role-help"
+              onChange={(e) => setSchoolRole(e.target.value as Role)}
+            >
+              {options}
+            </select>
+            <p id="invite-role-help" className="mt-1 text-sm text-slate-600">
+              {descriptions[schoolRole]}
+            </p>
+          </div>
+          <label className={field}>
+            Department
+            <select className={inputClass} name="department" required defaultValue="">
+              <option value="">Choose department</option>
+              {data.departments.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <details className="sm:col-span-2">
+            <summary className="cursor-pointer py-2 text-sm font-bold">
+              Job title and staff ID (optional)
+            </summary>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className={field}>
+                Job title
+                <input className={inputClass} name="job" maxLength={100} placeholder={names[schoolRole]} />
+              </label>
+              <label className={field}>
+                Staff ID
+                <input className={inputClass} name="number" maxLength={60} />
+              </label>
+            </div>
+          </details>
+          <label className="flex items-start gap-2 sm:col-span-2">
+            <input type="checkbox" required className="mt-1 size-4 shrink-0" />I checked these details against
+            school records.
+          </label>
+          <button disabled={busy} className={primaryButtonClass}>
+            {busy ? "Please wait…" : "Add staff member"}
+          </button>
+        </form>
+      )}
       <p role="status">{message}</p>
       <button
         type="button"
@@ -607,7 +649,7 @@ function Invitations({
         ) : (
           <>
             <p className="my-2 text-sm">Codes last seven days. Replacing a code cancels the old one.</p>
-            {waiting.map((r) => (
+            {(added ? [added, ...waiting.filter((r) => r !== added)] : waiting).map((r) => (
               <div key={r.id} className="space-y-2 border-t py-3">
                 <strong>{r.name}</strong>
                 <p className="text-sm">{r.email}</p>

@@ -53,10 +53,28 @@ const sample = vi.hoisted(() => ({
   ],
 }));
 vi.mock("@/components/admin/use-record-access", () => ({ useRecordDetail: () => sample }));
-vi.mock("convex/react", () => ({ useAction: () => vi.fn(), useMutation: () => vi.fn() }));
+const action = vi.hoisted(() => vi.fn());
+vi.mock("convex/react", () => ({ useAction: () => action, useMutation: () => vi.fn() }));
 afterEach(cleanup);
 
 describe("Staff directory", () => {
+  it("uses the chosen role as the default job title and opens the next invitation step", async () => {
+    action.mockResolvedValueOnce("e2");
+    render(<StaffDirectory />);
+    fireEvent.click(screen.getByRole("button", { name: "Invite staff" }));
+    expect(screen.getByLabelText("Job title")).not.toBeRequired();
+    expect(screen.getByLabelText("Staff ID")).not.toBeRequired();
+    fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Sample Coordinator" } });
+    fireEvent.change(screen.getByLabelText("Email used to sign in"), { target: { value: "invite@example.test" } });
+    fireEvent.change(screen.getByLabelText("Role"), { target: { value: "coordinator" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Department" }), { target: { value: "english" } });
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Add staff member" }));
+    expect(await screen.findByRole("button", { name: "Create code" })).toBeVisible();
+    expect(action).toHaveBeenCalledWith(expect.objectContaining({ designation: "Coordinator", role: "coordinator" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add another staff member" }));
+    expect(screen.getByLabelText("Role")).toHaveValue("staff");
+  });
   it("filters by department, status, role and employee ID", () => {
     render(<StaffDirectory />);
     fireEvent.change(screen.getByRole("textbox", { name: "Search staff" }), { target: { value: "TEST-12" } });
