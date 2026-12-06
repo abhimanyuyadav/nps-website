@@ -77,6 +77,52 @@ function isNavigationCurrent(pathname: string, href: string) {
   return pathname === href.split(/[?#]/, 1)[0];
 }
 
+function SchoolEmblems({
+  logoUrl,
+  scrolled,
+  menu,
+}: {
+  logoUrl?: string;
+  scrolled?: boolean;
+  menu?: boolean;
+}) {
+  return (
+    <span
+      className={`flex shrink-0 items-center gap-[3px] sm:gap-[5px] ${
+        menu ? "h-8" : scrolled ? "h-8 sm:h-9" : "h-8 sm:h-[42px]"
+      }`}
+    >
+      <Image
+        src="/media/nepal-police-crest.png"
+        alt=""
+        width={132}
+        height={132}
+        loading="eager"
+        unoptimized
+        className="h-full w-auto object-contain"
+      />
+      <span className="relative aspect-square h-full overflow-hidden rounded-full">
+        {!menu && (
+          <span
+            aria-hidden="true"
+            className="absolute inset-0 scale-90 rounded-full bg-white/15 opacity-0 transition duration-500 group-hover:scale-110 group-hover:opacity-100"
+          />
+        )}
+        <Image
+          src={logoUrl ?? "/media/nps-logo.png"}
+          alt=""
+          width={60}
+          height={60}
+          loading="eager"
+          className={`relative h-full w-full object-contain ${
+            !logoUrl || logoUrl === "/media/nps-logo.png" ? "origin-[50%_47%] scale-[1.41]" : ""
+          }`}
+        />
+      </span>
+    </span>
+  );
+}
+
 function HeaderAddress({ location }: { location: string }) {
   const garuda = location
     .trim()
@@ -308,37 +354,7 @@ export function SiteHeader({
           }`}
         >
           <Link href="/" prefetch={false} className="group flex min-w-0 items-center gap-2 py-1 sm:gap-3">
-            <span
-              className={`flex shrink-0 items-center gap-[3px] sm:gap-[5px] ${
-                scrolled ? "h-8 sm:h-9" : "h-8 sm:h-[42px]"
-              }`}
-            >
-              <Image
-                src="/media/nepal-police-crest.png"
-                alt=""
-                width={132}
-                height={132}
-                loading="eager"
-                unoptimized
-                className="h-full w-auto object-contain"
-              />
-              <span className="relative aspect-square h-full overflow-hidden rounded-full">
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-0 scale-90 rounded-full bg-white/15 opacity-0 transition duration-500 group-hover:scale-110 group-hover:opacity-100"
-                />
-                <Image
-                  src={logoUrl ?? "/media/nps-logo.png"}
-                  alt=""
-                  width={60}
-                  height={60}
-                  loading="eager"
-                  className={`relative h-full w-full object-contain ${
-                    !logoUrl || logoUrl === "/media/nps-logo.png" ? "origin-[50%_47%] scale-[1.41]" : ""
-                  }`}
-                />
-              </span>
-            </span>
+            <SchoolEmblems logoUrl={logoUrl} scrolled={scrolled} />
             <span className="min-w-0 leading-tight">
               <span className="block text-sm leading-tight font-extrabold tracking-[-.02em] text-white uppercase sm:text-[15px]">
                 {schoolName}
@@ -511,13 +527,7 @@ export function SiteHeader({
             <style>{`@keyframes nps-drawer-in{from{transform:translateX(100%)}to{transform:none}}`}</style>
             <div className="flex items-center justify-between bg-[#2e3192] p-5 text-white">
               <span className="flex items-center gap-2.5">
-                <Image
-                  src={logoUrl ?? "/media/nps-logo.png"}
-                  alt=""
-                  width={32}
-                  height={32}
-                  className="h-8 w-8 rounded-full object-contain"
-                />
+                <SchoolEmblems logoUrl={logoUrl} menu />
                 <span className="text-sm font-extrabold">Menu</span>
               </span>
               <button

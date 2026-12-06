@@ -85,6 +85,27 @@ describe("site header desktop dropdowns", () => {
     expect(screen.getByTitle(location)).toHaveTextContent("Basbitti Jingadiya, Garuda-8, Rautahat");
   });
 
+  it("shows both transparent emblems in order and closes the mobile menu", () => {
+    render(
+      <SiteHeader
+        schoolName="Nepal Police School, Garuda"
+        location="Garuda"
+        logoUrl="/media/custom.png"
+        admissionsOpen={false}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+    const menu = screen.getByRole("dialog", { name: "Mobile navigation" });
+    const icons = menu.querySelectorAll("img");
+    expect(icons).toHaveLength(2);
+    expect(icons[0].getAttribute("src")).toContain("nepal-police-crest.png");
+    expect(icons[1].getAttribute("src")).toContain("custom.png");
+    expect(icons[0].parentElement!.querySelector('[class*="bg-white"]')).toBeNull();
+    expect(menu).toHaveTextContent("Menu");
+    fireEvent.click(screen.getByRole("button", { name: "Close navigation" }));
+    expect(menu).not.toBeInTheDocument();
+  });
+
   beforeEach(() => {
     navigation.pathname = "/facilities";
     vi.useFakeTimers();
