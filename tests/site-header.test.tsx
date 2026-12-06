@@ -67,6 +67,24 @@ function desktopAboutItem() {
 }
 
 describe("site header desktop dropdowns", () => {
+  it("keeps the crest before the configured school badge and preserves the full address", () => {
+    const location = "Basbitti Jingadiya, Garuda Municipality-8, Rautahat, Garuda, Nepal";
+    render(
+      <SiteHeader
+        schoolName="Nepal Police School, Garuda"
+        location={location}
+        logoUrl="/media/custom.png"
+        admissionsOpen={false}
+      />,
+    );
+    const brand = screen.getByText("Nepal Police School, Garuda").closest("a")!;
+    const icons = brand.querySelectorAll("img");
+    expect(icons).toHaveLength(2);
+    expect(icons[0].getAttribute("src")).toContain("nepal-police-crest.png");
+    expect(icons[1].getAttribute("src")).toContain("custom.png");
+    expect(screen.getByTitle(location)).toHaveTextContent("Basbitti Jingadiya, Garuda-8, Rautahat");
+  });
+
   beforeEach(() => {
     navigation.pathname = "/facilities";
     vi.useFakeTimers();

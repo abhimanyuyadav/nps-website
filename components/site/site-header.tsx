@@ -77,6 +77,19 @@ function isNavigationCurrent(pathname: string, href: string) {
   return pathname === href.split(/[?#]/, 1)[0];
 }
 
+function HeaderAddress({ location }: { location: string }) {
+  const garuda = location
+    .trim()
+    .match(/^(.+),\s*Garuda Municipality-(\d+),\s*Rautahat(?:,\s*Garuda)?(?:,\s*Nepal)?$/i);
+  if (!garuda) return location;
+  return (
+    <>
+      <span className="hidden sm:inline">{garuda[1]}, </span>
+      Garuda-{garuda[2]}, Rautahat
+    </>
+  );
+}
+
 export function SiteHeader({
   schoolName,
   location,
@@ -290,32 +303,51 @@ export function SiteHeader({
       >
         <nav
           aria-label="Main navigation"
-          className={`mx-auto flex max-w-7xl items-center justify-between gap-5 px-4 transition-all duration-500 sm:px-6 lg:px-8 ${
-            scrolled ? "h-[68px]" : "h-[86px]"
+          className={`mx-auto flex max-w-7xl items-center justify-between gap-1.5 px-4 transition-all duration-500 sm:gap-5 sm:px-6 lg:px-8 ${
+            scrolled ? "min-h-[68px] sm:h-[68px]" : "min-h-[86px] sm:h-[86px]"
           }`}
         >
-          <Link href="/" prefetch={false} className="group flex min-w-0 items-center gap-3">
-            <span className="relative shrink-0">
-              <span
-                aria-hidden="true"
-                className="absolute inset-0 scale-90 rounded-full bg-white/15 opacity-0 transition duration-500 group-hover:scale-110 group-hover:opacity-100"
-              />
+          <Link href="/" prefetch={false} className="group flex min-w-0 items-center gap-2 py-1 sm:gap-3">
+            <span
+              className={`flex shrink-0 items-center gap-[3px] sm:gap-[5px] ${
+                scrolled ? "h-8 sm:h-9" : "h-8 sm:h-[42px]"
+              }`}
+            >
               <Image
-                src={logoUrl ?? "/media/nps-logo.png"}
+                src="/media/nepal-police-crest.png"
                 alt=""
-                width={52}
-                height={52}
-                className={`relative rounded-full object-contain transition-all duration-500 ${
-                  scrolled ? "h-10 w-10" : "h-12 w-12"
-                }`}
+                width={132}
+                height={132}
+                loading="eager"
+                unoptimized
+                className="h-full w-auto object-contain"
               />
+              <span className="relative aspect-square h-full overflow-hidden rounded-full">
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-0 scale-90 rounded-full bg-white/15 opacity-0 transition duration-500 group-hover:scale-110 group-hover:opacity-100"
+                />
+                <Image
+                  src={logoUrl ?? "/media/nps-logo.png"}
+                  alt=""
+                  width={60}
+                  height={60}
+                  loading="eager"
+                  className={`relative h-full w-full object-contain ${
+                    !logoUrl || logoUrl === "/media/nps-logo.png" ? "origin-[50%_47%] scale-[1.41]" : ""
+                  }`}
+                />
+              </span>
             </span>
             <span className="min-w-0 leading-tight">
-              <span className="block truncate text-sm font-extrabold tracking-[-.02em] text-white uppercase sm:text-[15px]">
+              <span className="block text-sm leading-tight font-extrabold tracking-[-.02em] text-white uppercase sm:text-[15px]">
                 {schoolName}
               </span>
-              <span className="mt-0.5 block truncate text-[10px] font-semibold tracking-[.12em] text-sky-200 uppercase sm:text-[11px]">
-                {location}
+              <span
+                title={location}
+                className="mt-0.5 block truncate text-[10px] font-semibold tracking-[.02em] text-sky-200 uppercase sm:text-[11px] sm:tracking-[.12em]"
+              >
+                <HeaderAddress location={location} />
               </span>
             </span>
           </Link>
