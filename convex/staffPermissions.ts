@@ -31,11 +31,11 @@ async function ownRecord(ctx: Context) {
   const identity = await requireClerkStaffIdentity(ctx);
   if (delegatedStaffRoles(identity) !== null) throw new ConvexError("Use your school sign-in.");
   const user = await currentUser(ctx);
-  if (!user || user.status !== "active") throw new ConvexError("An active employee account is required.");
+  if (!user || user.status !== "active") throw new ConvexError("An active staff account is required.");
   if (user.roles.length && !user.roles.includes("admin"))
     throw new ConvexError("This account is assigned to school-wide website duties.");
   const employee = await employeeFor(ctx, user._id);
-  if (!employee) throw new ConvexError("A verified employee record is required.");
+  if (!employee) throw new ConvexError("A verified staff record is required.");
   return { user, employee };
 }
 
@@ -86,7 +86,7 @@ export const applyCreateEmployee = internalMutation({
           .withIndex("by_number", (q) => q.eq("staffNumber", staffNumber))
           .first()))
     )
-      throw new ConvexError("An employee already uses this email or staff ID.");
+      throw new ConvexError("A staff member already uses this email or staff ID.");
     const id = await ctx.db.insert("employees", {
       ...args,
       email,
@@ -96,7 +96,7 @@ export const applyCreateEmployee = internalMutation({
       verifiedBy: admin._id,
       verifiedAt: Date.now(),
     });
-    await logChange(ctx, admin, id, "employee.verified", "Verified an employee against school records.", {
+    await logChange(ctx, admin, id, "employee.verified", "Verified a staff member against school records.", {
       department: args.departmentId,
       role: args.role,
     });
@@ -117,7 +117,7 @@ export const applyInvitation = internalMutation({
     const admin = await requireRole(ctx, ["admin"]);
     const row = await ctx.db.get("employees", id);
     if (!row || row.userId || row.archivedAt !== undefined)
-      throw new ConvexError("Choose an employee who has not joined.");
+      throw new ConvexError("Choose a staff member who has not joined.");
     if (digest !== null && !/^[0-9a-f]{64}$/.test(digest)) throw new ConvexError("Invalid invitation.");
     if (
       digest &&
@@ -199,7 +199,7 @@ export const applyAccept = internalMutation({
       roles: user.status === "active" ? user.roles : [],
       updatedAt: Date.now(),
     });
-    await logChange(ctx, user, employee._id, "employee.joined", "Accepted an employee invitation.", {
+    await logChange(ctx, user, employee._id, "employee.joined", "Accepted a staff invitation.", {
       department: employee.departmentId,
     });
   },
@@ -222,7 +222,7 @@ export const applyAssign = internalMutation({
     const admin = await requireRole(ctx, ["admin"]);
     const employee = await ctx.db.get("employees", id);
     if (!employee || employee.archivedAt !== undefined || !(await ctx.db.get("departments", departmentId)))
-      throw new ConvexError("Review the employee and department.");
+      throw new ConvexError("Review the staff member and department.");
     if (employee.userId === admin._id)
       throw new ConvexError("Ask another administrator to change your assignment.");
     if (employee.role === role && employee.departmentId === departmentId) return;
@@ -236,7 +236,7 @@ export const applyAssign = internalMutation({
       invitationHash: undefined,
       expiresAt: undefined,
     });
-    await logChange(ctx, admin, id, "employee.assigned", "Changed an employee assignment.", {
+    await logChange(ctx, admin, id, "employee.assigned", "Changed a staff assignment.", {
       previousRole: employee.role,
       role,
       previousDepartment: employee.departmentId,
@@ -283,7 +283,7 @@ export const reopenUnclaimedEmployee = internalMutation({
     });
     await writeAudit(ctx, null, {
       entityType: "employees", entityId: id, action: "employee.reopened",
-      summary: "Returned an unclaimed employee record to the invitation queue.",
+      summary: "Returned an unclaimed staff record to the invitation queue.",
     });
   },
 });
@@ -306,7 +306,7 @@ export const archiveInactiveRoster = internalMutation({
     }
     const employee = await ctx.db.get("employees", invitation);
     if (!employee || (employee.userId && !accounts.includes(employee.userId)))
-      throw new ConvexError("Review the employee and linked account.");
+      throw new ConvexError("Review the staff member and linked account.");
     const now = Date.now();
     for (const id of accounts) {
       const user = await ctx.db.get("users", id);
@@ -328,8 +328,8 @@ export const archiveInactiveRoster = internalMutation({
       await writeAudit(ctx, null, {
         entityType: "employees", entityId: invitation,
         action: employee.userId ? "employee.archived" : "employee.invitation_revoked",
-        summary: employee.userId ? "Archived a suspended employee record."
-          : "Cancelled the invitation and archived the unclaimed employee record.",
+        summary: employee.userId ? "Archived a suspended staff record."
+          : "Cancelled the invitation and archived the unclaimed staff record.",
       });
     }
   },

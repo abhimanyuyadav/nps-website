@@ -1402,7 +1402,7 @@ export const removeContent = mutation({
     }
     if (args.type === "departments") {
       const employee = await ctx.db.query("employees").withIndex("by_department", q=>q.eq("departmentId",id as Id<"departments">)).first();
-      if (employee) throw new ConvexError({code:"CONTENT_IN_USE",message:"Reassign the employees in this department first."});
+      if (employee) throw new ConvexError({code:"CONTENT_IN_USE",message:"Reassign the staff members in this department first."});
       const program = await ctx.db.query("programs").withIndex("by_department",q=>q.eq("departmentId",id as Id<"departments">)).first();
       if(program) throw new ConvexError("Reassign the departmental programmes first.");
       const teacher = await ctx.db
@@ -2088,7 +2088,7 @@ export const updateUser = mutation({
     }
     const needsVerification = target.status === "pending" || (target.status === "suspended" && target.roles.length === 0);
     if (needsVerification && !employee && (nextStatus === "active" || roles.some(role => !target.roles.includes(role)))) {
-      throw new ConvexError("Verify this employee and have them accept their invitation first.");
+      throw new ConvexError("Verify this staff member and ask them to accept their invitation first.");
     }
     const wasActiveAdmin = target.status === "active" && target.roles.includes("admin");
     const staysActiveAdmin = nextStatus === "active" && roles.includes("admin");

@@ -363,7 +363,7 @@ export function StaffDirectory() {
           )}
           {!selectedRow.employee && (
             <button className={secondaryButtonClass} onClick={() => setTab("Invitations")}>
-              Verify employee and invite
+              Verify and invite staff member
             </button>
           )}
           {access && selectedRow.userId && (
@@ -459,7 +459,7 @@ function ShareInvitation({ email, code }: { email: string; code: string }) {
   }
   return (
     <div className="space-y-2 rounded-xl bg-slate-50 p-3">
-      <p className="text-sm">Share the workspace link and code with this employee.</p>
+      <p className="text-sm">Share the workspace link and code with this staff member.</p>
       <button type="button" className={secondaryButtonClass} onClick={copy}>
         Copy invitation
       </button>
@@ -527,7 +527,7 @@ function Invitations({
       setShowWaiting(true);
       setMessage("");
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "Could not verify employee.");
+      setMessage(err instanceof Error ? err.message : "Could not verify this staff member.");
     } finally {
       setBusy(false);
     }
@@ -645,7 +645,7 @@ function Invitations({
       </button>
       <div id="waiting-employees" hidden={!showWaiting}>
         {waiting.length === 0 ? (
-          <p className="mt-2 text-sm">No employees are waiting to join.</p>
+          <p className="mt-2 text-sm">No staff members are waiting to join.</p>
         ) : (
           <>
             <p className="my-2 text-sm">Codes last seven days. Replacing a code cancels the old one.</p>

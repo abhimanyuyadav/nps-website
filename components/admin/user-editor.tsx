@@ -136,7 +136,7 @@ export function UserEditor({
               onChange={(e) => setConfirmWebsiteAccess(e.target.checked)}
               required
             />{" "}
-            Switch this employee from their department workspace to school-wide website duties.
+            Switch this staff member from their department workspace to school-wide website duties.
           </label>
         )}
         <label className="mt-5 block text-sm font-bold">
