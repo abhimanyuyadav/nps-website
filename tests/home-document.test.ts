@@ -17,6 +17,7 @@ const data: HomeDocumentData = {
     ecaCards: [],
     news: [],
     notices: [],
+    noticeBar: [],
     events: [],
     leaders: [],
     testimonials: [],
@@ -26,6 +27,15 @@ const data: HomeDocumentData = {
 const parse = (html: string) => new DOMParser().parseFromString(html, "text/html");
 
 describe("public homepage document", () => {
+  it("omits an empty bar and links a single headline without animation", () => {
+    expect(parse(renderHomeDocument(data)).querySelector(".nps-notice-bar")).toBeNull();
+    const noticeBar = [{ slug: "sample", title: "School notice", headline: "सूचना" }];
+    const page = parse(renderHomeDocument({ ...data, home: { ...data.home, noticeBar } }));
+    const bar = page.querySelector('[data-school-control="NoticeBar"]')!;
+    expect(bar.querySelector("a")?.getAttribute("href")).toBe("/notices/sample");
+    expect(bar.querySelector("button")).toBeNull();
+  });
+
   it("serves actual content, responsive images, navigation and branding before scripts run", () => {
     const page = parse(renderHomeDocument(data));
     expect(page.querySelector("main h1")?.textContent).toBeTruthy();

@@ -383,3 +383,29 @@ img {
 .school-home-document:not(.reveal-enabled) .rule-sweep {
   transform: scaleX(1);
 }
+
+.nps-notice-bar { container-type:inline-size; background:#f0f1fc; color:#2e3192; }
+.nps-notice-row { max-width:1280px; margin:auto; padding:0 32px; display:flex; align-items:center; height:36px; font-size:13px; }
+.nps-notice-label,.nps-notice-all,.nps-notice-row button { display:flex; flex:none; align-items:center; justify-content:center; gap:8px; }
+.nps-notice-label { padding-right:15px; border-right:2px solid #e8b630; }
+.nps-notice-row b { font-weight:800; }
+.nps-notice-window { min-width:0; flex:1; margin:0 14px; color:#202157; overflow:hidden; contain:paint; }
+.nps-notice-track,.nps-notice-track .nps-notice-set { display:flex; width:max-content; align-items:center; flex:none; }
+.nps-notice-track { will-change:transform; }
+.nps-notice-set a { display:block; font-weight:650; line-height:36px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.nps-notice-set a[lang=ne] { font-family:"Nirmala UI","Noto Sans Devanagari",sans-serif; font-size:15px; }
+.nps-notice-track a::after { content:""; display:inline-block; vertical-align:middle; width:5px; height:5px; background:#dba923; border-radius:50%; margin:0 24px; }
+.nps-notice-window:has(:focus-visible) .nps-notice-track { transform:none !important; }
+.nps-notice-row button { width:34px; height:36px; cursor:pointer; }
+.nps-notice-all { margin-left:6px; height:36px; }
+.nps-notice-row a:hover { text-decoration:underline; }
+.nps-notice-row :focus-visible { outline:2px solid currentColor; outline-offset:-2px; }
+@container (max-width:720px) {
+  .nps-notice-row { padding:0 10px 0 16px; }
+  .nps-notice-label { padding-right:8px; }
+  .nps-notice-row b { display:none; }
+  .nps-notice-window { margin:0 0 0 9px; }
+  .nps-notice-all,.nps-notice-row button { margin:0; width:32px; }
+  .nps-notice-set a[lang=ne] { font-size:14px; }
+  .nps-notice-track a::after { margin:0 16px; }
+}

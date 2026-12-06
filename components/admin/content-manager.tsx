@@ -1,4 +1,5 @@
 "use client";
+import { NoticeBarEditor } from "./notice-bar-editor";
 import { useRecordPages } from "./use-record-access";
 
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
@@ -1067,6 +1068,9 @@ function CollectionManager({
 
   return (
     <section>
+      {definition.type === "notices" && !definition.subtype && canPublish && (
+        <NoticeBarEditor key={params?.get("section") ?? ""} openInitially={params?.get("section") === "notice-bar"} createNotice={openNew} />
+      )}
       {photoField && (
         <p className="mb-3 text-sm text-slate-600">
           Choose the entry you want to edit. Its photo field will open in the editor.

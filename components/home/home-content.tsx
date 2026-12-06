@@ -3,6 +3,7 @@ import { AboutSection } from "@/components/home/about-section";
 import { AlumniSection } from "@/components/home/alumni-section";
 import { EcaActivities } from "@/components/home/eca-activities";
 import { GalleryPreview } from "@/components/home/gallery-preview";
+import { NoticeBar } from "./notice-bar";
 import { HomeHero } from "./home-hero";
 import { ManagementMessage } from "@/components/home/management-message";
 import { NewsEvents } from "@/components/home/news-events";
@@ -16,6 +17,7 @@ export function HomeContent({
   ecaCards,
   news,
   notices,
+  noticeBar,
   events,
   leaders,
   testimonials,
@@ -23,6 +25,7 @@ export function HomeContent({
 }: PublicHome) {
   return (
     <>
+      {noticeBar?.length > 0 && <NoticeBar notices={noticeBar} />}
       <HomeHero
         slides={publishedSlides}
         hero={sections.hero}

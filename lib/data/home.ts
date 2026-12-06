@@ -3,6 +3,7 @@ import {
   getGalleryAlbums,
   getHomeHighlights,
   getHomeSections,
+  getHomepageNoticeBar,
   getLeadership,
   getNews,
   getNotices,
@@ -24,6 +25,7 @@ export async function getPublicHome() {
     leaders,
     testimonials,
     albums,
+    noticeBar,
   ] = await Promise.all([
     getSiteProfile(),
     getHomeSections(),
@@ -37,6 +39,7 @@ export async function getPublicHome() {
     getLeadership(),
     getTestimonials(8),
     getGalleryAlbums(),
+    getHomepageNoticeBar(),
   ]);
 
   const news = [
@@ -61,6 +64,7 @@ export async function getPublicHome() {
     leaders,
     testimonials,
     albums,
+    noticeBar,
   };
 }
 

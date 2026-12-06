@@ -150,6 +150,7 @@ const islands = new Map(
   Object.entries({
     ...Object.fromEntries(Object.entries(pageControls).map(([name, file]) => [file, name])),
     "components/site/site-header": "SiteHeader",
+    "components/home/notice-bar": "NoticeBar",
     "components/home/home-hero": "HomeHero",
     "components/home/management-carousel": "ManagementCarousel",
     "components/home/alumni-carousel": "AlumniCarousel",

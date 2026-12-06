@@ -562,6 +562,12 @@ export default defineSchema({
     .searchIndex("search_title", { searchField: "title", filterFields: ["status"] })
     .searchIndex("search_body", { searchField: "body", filterFields: ["status"] }),
 
+  homepageNoticeBar: defineTable({
+    enabled: v.boolean(),
+    revision: v.number(),
+    entries: v.array(v.object({ id: v.id("notices"), headline: v.string() })),
+  }),
+
   notices: defineTable({
     slug: v.string(),
     title: v.string(),

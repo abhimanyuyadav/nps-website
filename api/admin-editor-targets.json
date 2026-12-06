@@ -221,6 +221,13 @@
     "aliases": ["खेल मैदान"]
   },
   {
+    "key": "notice-bar",
+    "href": "/admin/notices?section=notice-bar",
+    "label": "Homepage notice bar",
+    "roles": ["admin", "publisher"],
+    "aliases": ["notice bar", "notice ticker", "scrolling notices", "सूचना पट्टी", "गृहपृष्ठ सूचना"]
+  },
+  {
     "key": "notices-urgent",
     "href": "/admin/notices?section=urgent",
     "label": "Urgent notices",

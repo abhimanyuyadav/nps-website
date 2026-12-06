@@ -1,6 +1,9 @@
 import { paginationResultValidator } from "convex/server";
 import { paginationOptsValidator, boundedPaginationOpts } from "./lib/validators";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
+import { mutation } from "./_generated/server";
+import { requireRole } from "./lib/auth";
+import { writeAudit } from "./lib/audit";
 import { internalQuery, query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
@@ -1795,5 +1798,90 @@ export const groundingSnapshot = internalQuery({
         category: row.category,
       })),
     };
+  },
+});
+
+const barEntry = v.object({ id: v.id("notices"), headline: v.string() });
+const barSettings = { enabled: v.boolean(), revision: v.number(), entries: v.array(barEntry) };
+const barNotice = v.object({ slug: v.string(), title: v.string(), headline: v.string() });
+const pickerNotice = v.object({ id: v.id("notices"), title: v.string(), slug: v.string() });
+
+function canFeature(row: Doc<"notices"> | null, clock: number | undefined): row is Doc<"notices"> {
+  return !!row && isPublishedAt(row, Date.now()) &&
+    (row.startAt === undefined || (clock !== undefined && row.startAt <= clock)) &&
+    !!row.slug && row.slug !== "." && row.slug !== "..";
+}
+
+export const homepageNoticeBar = query({
+  args: {},
+  returns: v.array(barNotice),
+  handler: async (ctx) => {
+    const config = await ctx.db.query("homepageNoticeBar").unique();
+    if (!config?.enabled || !config.entries.length) return [];
+    const clock = await publicationNow(ctx);
+    const rows = await Promise.all(config.entries.map(({ id }) => ctx.db.get("notices", id)));
+    return rows.flatMap((row, i) => canFeature(row, clock)
+      ? [{ slug: row.slug, title: row.title, headline: config.entries[i].headline }]
+      : []);
+  },
+});
+
+export const noticeBarSettings = query({
+  args: {},
+  returns: v.object({ ...barSettings, selected: v.array(pickerNotice) }),
+  handler: async (ctx) => {
+    await requireRole(ctx, ["admin", "publisher"]);
+    const config = await ctx.db.query("homepageNoticeBar").unique();
+    if (!config) return { enabled: false, revision: 0, entries: [], selected: [] };
+    const { enabled, entries, revision } = config;
+    const clock = await publicationNow(ctx);
+    const rows = await Promise.all(entries.map(({ id }) => ctx.db.get("notices", id)));
+    const selected = rows.flatMap(row => canFeature(row, clock)
+      ? [{ id: row._id, title: row.title, slug: row.slug }] : []);
+    return { enabled, entries, revision, selected };
+  },
+});
+
+export const noticeBarChoices = query({
+  args: { paginationOpts: paginationOptsValidator },
+  returns: paginationResultValidator(pickerNotice),
+  handler: async (ctx, args) => {
+    await requireRole(ctx, ["admin", "publisher"]);
+    const clock = await publicationNow(ctx);
+    const result = await ctx.db.query("notices").withIndex("by_status", q => q.eq("status", "published"))
+      .order("desc").paginate(boundedPaginationOpts(args.paginationOpts));
+    return { ...result, page: result.page.filter(row => canFeature(row, clock))
+      .map(row => ({ id: row._id, title: row.title, slug: row.slug })) };
+  },
+});
+
+export const saveNoticeBar = mutation({
+  args: barSettings,
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const actor = await requireRole(ctx, ["admin", "publisher"]);
+    const config = await ctx.db.query("homepageNoticeBar").unique();
+    if (args.revision !== (config?.revision ?? 0))
+      throw new ConvexError("Another staff member saved changes. Reload the editor and try again.");
+    if (args.entries.length > 20 || new Set(args.entries.map(row => row.id)).size !== args.entries.length)
+      throw new ConvexError("Choose up to 20 different notices.");
+    const clock = await publicationNow(ctx);
+    const entries = [];
+    for (const item of args.entries) {
+      if (item.headline.length > 100) throw new ConvexError("Keep each short headline under 101 characters.");
+      const row = await ctx.db.get("notices", item.id);
+      // Allow switching off even when a previously selected notice was withdrawn.
+      if (!canFeature(row, clock) && (args.enabled || !config?.entries.some(e => e.id === item.id)))
+        throw new ConvexError("Remove unavailable notices before saving.");
+      entries.push({ id: item.id, headline: item.headline.trim().replace(/\s+/g, " ") });
+    }
+    const settings = { enabled: args.enabled, entries, revision: args.revision + 1 };
+    if (config) await ctx.db.replace("homepageNoticeBar", config._id, settings);
+    else await ctx.db.insert("homepageNoticeBar", settings);
+    await writeAudit(ctx, actor, {
+      action: "notice_bar.updated", entityType: "homepageNoticeBar",
+      summary: "Homepage notice bar " + (args.enabled ? "on" : "off") + ", " + entries.length + " selected.",
+    });
+    return null;
   },
 });
