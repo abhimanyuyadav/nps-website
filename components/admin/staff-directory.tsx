@@ -396,12 +396,21 @@ function Assignment({
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     try {
+      const role = f.get("role") as Role;
+      const departmentId = f.get("department") as Id<"departments">;
+      const changed = role !== row.role || departmentId !== row.departmentId;
+      const cancelInvitation = changed && (row.expiresAt ?? 0) > Date.now();
+      if (cancelInvitation && !window.confirm("Saving this change cancels the current invitation. You’ll need to send a new code. Save anyway?")) {
+        setMessage("Change cancelled. The invitation is still valid.");
+        return;
+      }
       await assign({
         id: row.id,
-        role: f.get("role") as Role,
-        departmentId: f.get("department") as Id<"departments">,
+        role,
+        departmentId,
+        ...(cancelInvitation ? { cancelInvitationExpiringAt: row.expiresAt } : {}),
       });
-      setMessage("Assignment saved.");
+      setMessage(cancelInvitation ? "Assignment saved. Create and share a new invitation code." : "Assignment saved.");
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Could not save.");
     }

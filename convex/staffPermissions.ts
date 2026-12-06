@@ -205,7 +205,12 @@ export const applyAccept = internalMutation({
   },
 });
 
-const assignArgs = { id: v.id("employees"), role: employeeRole, departmentId: v.id("departments") };
+const assignArgs = {
+  id: v.id("employees"),
+  role: employeeRole,
+  departmentId: v.id("departments"),
+  cancelInvitationExpiringAt: v.optional(v.number()),
+};
 export const assign = action({
   args: assignArgs,
   handler: (ctx, args): Promise<null> =>
@@ -213,13 +218,18 @@ export const assign = action({
 });
 export const applyAssign = internalMutation({
   args: assignArgs,
-  handler: async (ctx, { id, role, departmentId }) => {
+  handler: async (ctx, { id, role, departmentId, cancelInvitationExpiringAt }) => {
     const admin = await requireRole(ctx, ["admin"]);
     const employee = await ctx.db.get("employees", id);
     if (!employee || employee.archivedAt !== undefined || !(await ctx.db.get("departments", departmentId)))
       throw new ConvexError("Review the employee and department.");
     if (employee.userId === admin._id)
       throw new ConvexError("Ask another administrator to change your assignment.");
+    if (employee.role === role && employee.departmentId === departmentId) return;
+    const pending = employee.invitationHash && (employee.expiresAt ?? 0) > Date.now();
+    if ((pending || cancelInvitationExpiringAt !== undefined) &&
+        employee.expiresAt !== cancelInvitationExpiringAt)
+      throw new ConvexError("Review the latest invitation before changing this assignment.");
     await ctx.db.patch("employees", id, {
       role,
       departmentId,
@@ -232,6 +242,8 @@ export const applyAssign = internalMutation({
       previousDepartment: employee.departmentId,
       department: departmentId,
     });
+    if (pending)
+      await logChange(ctx, admin, id, "employee.invitation_revoked", "Cancelled an invitation after changing the assignment.");
   },
 });
 
@@ -259,6 +271,23 @@ export const recordFailure = internalMutation({
   },
 });
 
+// Return an unclaimed record to the invitation queue without restoring an old code.
+export const reopenUnclaimedEmployee = internalMutation({
+  args: { id: v.id("employees") },
+  handler: async (ctx, { id }) => {
+    const employee = await ctx.db.get("employees", id);
+    if (!employee || employee.userId) throw new ConvexError("Review the linked account first.");
+    if (employee.archivedAt === undefined) return;
+    await ctx.db.patch("employees", id, {
+      archivedAt: undefined, invitationHash: undefined, expiresAt: undefined,
+    });
+    await writeAudit(ctx, null, {
+      entityType: "employees", entityId: id, action: "employee.reopened",
+      summary: "Returned an unclaimed employee record to the invitation queue.",
+    });
+  },
+});
+
 // Owner-only roster maintenance. Explicit IDs keep new sign-ups out of the batch.
 export const archiveInactiveRoster = internalMutation({
   args: {
@@ -276,12 +305,14 @@ export const archiveInactiveRoster = internalMutation({
         throw new ConvexError("Both administrators must remain active.");
     }
     const employee = await ctx.db.get("employees", invitation);
-    if (!employee || employee.userId) throw new ConvexError("Review the invitation.");
+    if (!employee || (employee.userId && !accounts.includes(employee.userId)))
+      throw new ConvexError("Review the employee and linked account.");
     const now = Date.now();
     for (const id of accounts) {
       const user = await ctx.db.get("users", id);
-      if (!user || user.status === "active" || user.roles.length || await employeeFor(ctx, id))
-        throw new ConvexError("Only inactive accounts without any assignment can be archived.");
+      const linked = await employeeFor(ctx, id);
+      if (!user || user.status === "active" || user.roles.length || (linked && linked._id !== invitation))
+        throw new ConvexError("Suspend the account and review its assignments first.");
       if (user.archivedAt !== undefined) continue;
       await ctx.db.patch("users", id, { archivedAt: now, status: "suspended", updatedAt: now });
       await writeAudit(ctx, null, {
@@ -295,8 +326,10 @@ export const archiveInactiveRoster = internalMutation({
         archivedAt: now, invitationHash: undefined, expiresAt: undefined,
       });
       await writeAudit(ctx, null, {
-        entityType: "employees", entityId: invitation, action: "employee.invitation_revoked",
-        summary: "Cancelled the invitation and archived the unclaimed employee record.",
+        entityType: "employees", entityId: invitation,
+        action: employee.userId ? "employee.archived" : "employee.invitation_revoked",
+        summary: employee.userId ? "Archived a suspended employee record."
+          : "Cancelled the invitation and archived the unclaimed employee record.",
       });
     }
   },

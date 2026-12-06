@@ -79,6 +79,35 @@ async function fixture(role: Role = "teacher") {
   };
 }
 describe("Staff & Permissions", () => {
+  it("preserves the original code and deadline on unchanged saves by either admin", async () => {
+    const f = await fixture("staff");
+    await f.issue();
+    const employee = () => f.t.run(ctx => ctx.db.get("employees", f.id));
+    const original = await employee();
+    for (const admin of [f.first, f.second])
+      await admin.action(permissions.assign, { id: f.id, role: "staff", departmentId: f.dept });
+    expect(await employee()).toEqual(original);
+    await f.worker.action(permissions.accept, { code });
+    expect(await f.worker.query(permissions.workspace, {})).toMatchObject({ role: "staff" });
+    const archive = { accounts: [f.userId], admins: [f.firstId, f.secondId], invitation: f.id };
+    await expect(f.t.mutation(internal.staffPermissions.archiveInactiveRoster, archive)).rejects.toThrow();
+    await f.first.mutation(api.admin.updateUser, { userId: f.userId, status: "suspended" });
+    await f.t.mutation(internal.staffPermissions.archiveInactiveRoster, archive);
+    expect(await employee()).toMatchObject({ userId: f.userId, archivedAt: expect.any(Number) });
+    await expect(f.worker.query(permissions.workspace, {})).rejects.toThrow();
+  });
+
+  it.each(["role", "department"])("requires current confirmation to change %s with an open invitation", async change => {
+    const f = await fixture();
+    await f.issue();
+    const expiresAt = (await f.t.run(ctx => ctx.db.get("employees", f.id)))!.expiresAt!;
+    const args = { id: f.id, role: change === "role" ? "staff" as const : f.record.role,
+      departmentId: change === "department" ? f.other : f.dept };
+    for (const cancelInvitationExpiringAt of [undefined, expiresAt - 1])
+      await expect(f.first.action(permissions.assign, { ...args, cancelInvitationExpiringAt })).rejects.toThrow();
+    await f.first.action(permissions.assign, { ...args, cancelInvitationExpiringAt: expiresAt });
+    await expect(f.worker.action(permissions.accept, { code })).rejects.toThrow();
+  });
   it("archives inactive accounts once, preserves attribution and cancels unclaimed invitations", async () => {
     const f = await fixture();
     await f.issue();
@@ -99,6 +128,11 @@ describe("Staff & Permissions", () => {
     const actions = await f.t.run(ctx => ctx.db.query("auditLogs").collect());
     expect(actions.filter(a => a.action === "user.archived")).toHaveLength(1);
     expect(actions.filter(a => a.action === "employee.invitation_revoked")).toHaveLength(1);
+    await f.t.mutation(internal.staffPermissions.reopenUnclaimedEmployee, { id: f.id });
+    const reopened = await f.t.run(ctx => ctx.db.get("employees", f.id));
+    expect(reopened?.archivedAt).toBeUndefined();
+    expect(reopened?.invitationHash).toBeUndefined();
+    expect(reopened?.userId).toBeUndefined();
   });
   it("both independent administrator sessions can open the existing audited list and new directory", async () => {
     const f = await fixture();
