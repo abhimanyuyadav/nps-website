@@ -269,7 +269,7 @@ export function StaffDirectory() {
           {lastPage > 0 && (
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
               <span>
-                {filtered.length} matching Â· Page {activePage + 1} of {lastPage + 1}
+                {filtered.length} matching · Page {activePage + 1} of {lastPage + 1}
               </span>
               <div className="flex gap-2">
                 <button
@@ -305,9 +305,9 @@ export function StaffDirectory() {
               key={d.id}
               onClick={() => showDept(d.id)}
             >
-              {d.name} Â· {rows.filter((r) => r.employee?.departmentId === d.id).length} assigned
+              {d.name} · {rows.filter((r) => r.employee?.departmentId === d.id).length} assigned
               <small className="block text-slate-600">
-                Head Â·{" "}
+                Head ·{" "}
                 {rows
                   .filter(
                     (r) =>
@@ -329,7 +329,7 @@ export function StaffDirectory() {
           <h2 className="font-extrabold">What each role can do</h2>
           {Object.entries(descriptions).map(([k, v]) => (
             <p key={k} className="border-b border-slate-100 py-3 text-sm">
-              <strong>{names[k as keyof typeof descriptions]}</strong> Â· {v}
+              <strong>{names[k as keyof typeof descriptions]}</strong> · {v}
             </p>
           ))}
           <p className="mt-4 text-sm">
@@ -347,9 +347,9 @@ export function StaffDirectory() {
           <p className="my-3 break-all">{selectedRow.email}</p>
           {selectedRow.userId && (
             <p className="mb-3 text-sm text-slate-600">
-              Last sign-in Â·{" "}
+              Last sign-in ·{" "}
               {details === undefined
-                ? "Loadingâ€¦"
+                ? "Loading…"
                 : typeof details?.lastLoginAt === "number"
                   ? new Date(details.lastLoginAt).toLocaleDateString()
                   : "No sign-in recorded"}
