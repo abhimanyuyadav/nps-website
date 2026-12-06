@@ -429,6 +429,48 @@ function Assignment({
   );
 }
 
+function ShareInvitation({ email, code }: { email: string; code: string }) {
+  const [feedback, setFeedback] = useState("");
+  const [manual, setManual] = useState("");
+  async function copy() {
+    const url = new URL("/admin/my-work", window.location.origin).href;
+    const invitation = `Sign in as ${email} and open ${url}\n\nSchool invitation code: ${code}\n\nPaste the code and select Accept invitation.`;
+    try {
+      await navigator.clipboard.writeText(invitation);
+      setManual("");
+      setFeedback("Copied. Send it privately to " + email + ".");
+    } catch {
+      setManual(invitation);
+      setFeedback("Select and copy the invitation below, then send it privately.");
+    }
+  }
+  return (
+    <div className="space-y-2 rounded-xl bg-slate-50 p-3">
+      <p className="text-sm">Share the workspace link and code with this employee.</p>
+      <button type="button" className={secondaryButtonClass} onClick={copy}>
+        Copy invitation
+      </button>
+      <details className="text-sm">
+        <summary className="cursor-pointer">View invitation code</summary>
+        <code className="block py-2 break-all">{code}</code>
+      </details>
+      <p role="status" className="text-sm break-words">
+        {feedback}
+      </p>
+      {manual && (
+        <textarea
+          aria-label="Invitation to copy"
+          readOnly
+          value={manual}
+          onFocus={(e) => e.currentTarget.select()}
+          className={inputClass}
+          rows={5}
+        />
+      )}
+    </div>
+  );
+}
+
 function Invitations({
   data,
   issued,
@@ -490,7 +532,10 @@ function Invitations({
   }
   return (
     <section className={panel}>
-      <h2 className="text-xl font-extrabold">Verify an employee</h2>
+      <h2 className="text-xl font-extrabold">Add an employee</h2>
+      <p className="mt-2 text-sm text-slate-600">
+        Check their details first. Then create and share a code under Waiting to join.
+      </p>
       <form className="my-4 grid gap-3 sm:grid-cols-2" onSubmit={register}>
         {[
           ["name", "Employee name"],
@@ -533,11 +578,9 @@ function Invitations({
           Add verified employee
         </button>
       </form>
+      <p role="status">{message}</p>
       <h3 className="mt-6 font-extrabold">Waiting to join</h3>
-      <p className="my-2 text-sm">
-        Give the code privately to the employee. They sign in and enter it in My staff workspace. Codes expire
-        after seven days.
-      </p>
+      <p className="my-2 text-sm">Codes last seven days. Replacing a code cancels the old one.</p>
       {data.rows
         .filter((r) => r.employee && !r.userId)
         .map((r) => (
@@ -561,14 +604,10 @@ function Invitations({
               </button>
             )}
             {issued?.id === r.employee?.id && issued && (
-              <div aria-live="polite" className="rounded-xl bg-slate-50 p-3 break-all">
-                <p>Open /admin/my-work and enter this code</p>
-                <code>{issued.code}</code>
-              </div>
+              <ShareInvitation key={issued.code} email={r.email} code={issued.code} />
             )}
           </div>
         ))}
-      <p role="status">{message}</p>
     </section>
   );
 }

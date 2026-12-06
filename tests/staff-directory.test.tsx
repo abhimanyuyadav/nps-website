@@ -90,4 +90,26 @@ describe("Staff directory", () => {
       }),
     ).toHaveAttribute("aria-pressed", "true");
   });
+  it.each([true, false])(
+    "shares the workspace and single-use code when clipboard access is %s",
+    async (allowed) => {
+      const writeText = vi.fn(async (value: string) => {
+        if (!allowed || !value) throw new Error("Clipboard unavailable");
+      });
+      vi.stubGlobal("navigator", Object.create(navigator, { clipboard: { value: { writeText } } }));
+      try {
+        render(<StaffDirectory />);
+        fireEvent.click(screen.getByRole("button", { name: /^\+ Invite staff/ }));
+        fireEvent.click(screen.getByRole("button", { name: "Create code" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Copy invitation" }));
+        const [text] = writeText.mock.calls[0];
+        expect(text).toContain("Sign in as invite@example.test");
+        expect(text).toMatch(/\/admin\/my-work\n\nSchool invitation code: [0-9a-f]{64}\n/);
+        if (allowed) expect(await screen.findByText(/Copied\. Send it privately/)).toBeVisible();
+        else expect(await screen.findByRole("textbox", { name: "Invitation to copy" })).toHaveValue(text);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
 });

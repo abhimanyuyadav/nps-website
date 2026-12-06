@@ -1,5 +1,7 @@
 "use client";
-import { useClerk } from "@clerk/nextjs";
+import { useClerk, useUser } from "@clerk/nextjs";
+import Image from "next/image";
+import { ConvexError } from "convex/values";
 import { useAction, useQuery } from "convex/react";
 import { useState, type FormEvent } from "react";
 import { api } from "@/convex/_generated/api";
@@ -8,29 +10,71 @@ import { Feedback, inputClass, primaryButtonClass, secondaryButtonClass, Loading
 export function EmployeeWorkspace() {
   const user = useQuery(api.users.current, {});
   if (user === undefined) return <LoadingPanel label="Checking staff access" />;
-  return user?.employeeRole && user.status === "active" ? <MyDetails /> : <Join />;
+  return user?.employeeRole && user.status === "active" ? <MyDetails /> : <Join email={user?.email} />;
 }
-function Join() {
+function Join({ email }: { email?: string }) {
   const accept = useAction(api.staffPermissions.accept);
   const [message, setMessage] = useState("");
+  const [state, setState] = useState<"ready" | "joining" | "accepted">("ready");
   async function join(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (state !== "ready") return;
+    const input = e.currentTarget.elements.namedItem("code") as HTMLInputElement;
+    const code = input.value.trim();
+    if (!/^[a-f0-9]{64}$/.test(code)) {
+      setMessage("Paste the full code from your staff invitation.");
+      input.focus();
+      return;
+    }
+    setMessage("");
+    setState("joining");
     try {
-      await accept({ code: String(new FormData(e.currentTarget).get("code") ?? "").trim() });
-      setMessage("Invitation accepted.");
+      await accept({ code });
+      setState("accepted");
+      setMessage("Invitation accepted. Opening your workspace…");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not accept this invitation.");
+      setState("ready");
+      const reason = error instanceof ConvexError && typeof error.data === "string" ? error.data : "";
+      setMessage(
+        reason === "This invitation is unavailable."
+          ? "Check that you used the invited email and the latest code. Ask your school administrator for a new invitation if needed."
+          : reason || "We couldn’t accept the invitation. Check your connection and try again.",
+      );
     }
   }
   return (
     <form onSubmit={join} className="max-w-lg space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
-      <h2 className="font-bold">Join with an invitation</h2>
-      <label className="block">
+      <h2 className="text-xl font-extrabold">Join with an invitation</h2>
+      {email && (
+        <p className="text-sm break-words">
+          Signed in as <strong>{email}</strong>
+        </p>
+      )}
+      <p id="invite-help" className="text-sm text-slate-600">
+        Use the email your school invited. Paste the code your administrator shared with you.
+      </p>
+      <label className="block font-bold">
         School invitation code
-        <input required autoComplete="off" name="code" className={inputClass} />
+        <input
+          required
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          aria-describedby="invite-help"
+          name="code"
+          className={inputClass}
+        />
       </label>
-      <button className={primaryButtonClass}>Accept invitation</button>
-      <p role="status">{message}</p>
+      <button disabled={state !== "ready"} className={primaryButtonClass}>
+        {state === "joining"
+          ? "Joining…"
+          : state === "accepted"
+            ? "Invitation accepted"
+            : "Accept invitation"}
+      </button>
+      <p role="status" className="text-sm">
+        {message}
+      </p>
     </form>
   );
 }
@@ -40,6 +84,7 @@ function MyDetails() {
   const phone = useAction(api.staffPermissions.savePhone);
   const department = useAction(api.staffPermissions.saveDepartment);
   const clerk = useClerk();
+  const { user: account } = useUser();
   const [message, setMessage] = useState("");
   async function save(e: FormEvent<HTMLFormElement>, kind: "profile" | "department") {
     e.preventDefault();
@@ -63,20 +108,36 @@ function MyDetails() {
   const panel = "space-y-4 rounded-2xl border border-slate-200 bg-white p-5";
   return (
     <div className="grid max-w-4xl gap-5">
-      <form className={panel} onSubmit={(e) => save(e, "profile")}>
+      <section className={panel}>
         <h2 className="text-xl font-extrabold">{details.name}</h2>
-        <p>
-          {details.designation} · {details.department}
-        </p>
+        <p>{[details.designation, details.department].filter(Boolean).join(" · ")}</p>
+        <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-4">
+          {account?.imageUrl && (
+            <Image
+              unoptimized
+              src={account.imageUrl}
+              width={48}
+              height={48}
+              alt="Current staff account photo"
+              className="size-12 rounded-full object-cover"
+            />
+          )}
+          <div>
+            <h3 className="font-bold">My account photo</h3>
+            <p className="text-sm text-slate-600">Open your profile and select your photo to change it.</p>
+          </div>
+          <button type="button" className={secondaryButtonClass} onClick={() => clerk.openUserProfile()}>
+            Change my account photo
+          </button>
+        </div>
+      </section>
+      <form className={panel} onSubmit={(e) => save(e, "profile")}>
         <label className="block">
           My phone number
           <input name="phone" type="tel" className={inputClass} defaultValue={details.phone} />
         </label>
         <div className="flex flex-wrap gap-2">
           <button className={primaryButtonClass}>Save phone number</button>
-          <button type="button" className={secondaryButtonClass} onClick={() => clerk.openUserProfile()}>
-            Change my account photo
-          </button>
         </div>
       </form>
       {details.activities && (
