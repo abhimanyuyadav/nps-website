@@ -116,7 +116,8 @@ export const applyInvitation = internalMutation({
   handler: async (ctx, { id, digest }) => {
     const admin = await requireRole(ctx, ["admin"]);
     const row = await ctx.db.get("employees", id);
-    if (!row || row.userId) throw new ConvexError("Choose an employee who has not joined.");
+    if (!row || row.userId || row.archivedAt !== undefined)
+      throw new ConvexError("Choose an employee who has not joined.");
     if (digest !== null && !/^[0-9a-f]{64}$/.test(digest)) throw new ConvexError("Invalid invitation.");
     if (
       digest &&
@@ -168,6 +169,7 @@ export const applyAccept = internalMutation({
       .unique();
     if (
       !employee ||
+      employee.archivedAt !== undefined ||
       employee.userId ||
       !employee.expiresAt ||
       employee.expiresAt <= Date.now() ||
@@ -214,7 +216,7 @@ export const applyAssign = internalMutation({
   handler: async (ctx, { id, role, departmentId }) => {
     const admin = await requireRole(ctx, ["admin"]);
     const employee = await ctx.db.get("employees", id);
-    if (!employee || !(await ctx.db.get("departments", departmentId)))
+    if (!employee || employee.archivedAt !== undefined || !(await ctx.db.get("departments", departmentId)))
       throw new ConvexError("Review the employee and department.");
     if (employee.userId === admin._id)
       throw new ConvexError("Ask another administrator to change your assignment.");
@@ -257,13 +259,56 @@ export const recordFailure = internalMutation({
   },
 });
 
+// Owner-only roster maintenance. Explicit IDs keep new sign-ups out of the batch.
+export const archiveInactiveRoster = internalMutation({
+  args: {
+    accounts: v.array(v.id("users")),
+    admins: v.array(v.id("users")),
+    invitation: v.id("employees"),
+  },
+  handler: async (ctx, { accounts, admins, invitation }) => {
+    if (admins.length !== 2 || accounts.length > 100 ||
+        new Set([...accounts, ...admins]).size !== accounts.length + admins.length)
+      throw new ConvexError("Review the selected accounts.");
+    for (const id of admins) {
+      const admin = await ctx.db.get("users", id);
+      if (admin?.status !== "active" || admin.archivedAt !== undefined || !admin.roles.includes("admin"))
+        throw new ConvexError("Both administrators must remain active.");
+    }
+    const employee = await ctx.db.get("employees", invitation);
+    if (!employee || employee.userId) throw new ConvexError("Review the invitation.");
+    const now = Date.now();
+    for (const id of accounts) {
+      const user = await ctx.db.get("users", id);
+      if (!user || user.status === "active" || user.roles.length || await employeeFor(ctx, id))
+        throw new ConvexError("Only inactive accounts without any assignment can be archived.");
+      if (user.archivedAt !== undefined) continue;
+      await ctx.db.patch("users", id, { archivedAt: now, status: "suspended", updatedAt: now });
+      await writeAudit(ctx, null, {
+        entityType: "users", entityId: id, action: "user.archived",
+        summary: "Archived an inactive account during school roster maintenance.",
+        metadata: { previousStatus: user.status },
+      });
+    }
+    if (employee.archivedAt === undefined) {
+      await ctx.db.patch("employees", invitation, {
+        archivedAt: now, invitationHash: undefined, expiresAt: undefined,
+      });
+      await writeAudit(ctx, null, {
+        entityType: "employees", entityId: invitation, action: "employee.invitation_revoked",
+        summary: "Cancelled the invitation and archived the unclaimed employee record.",
+      });
+    }
+  },
+});
+
 export const directory = internalQuery({
   args: {},
   handler: async (ctx) => {
     await requireRole(ctx, ["admin"]);
     const [users, employees, departments, programs] = await Promise.all([
-      ctx.db.query("users").take(MAX_ROSTER + 1),
-      ctx.db.query("employees").take(MAX_ROSTER + 1),
+      ctx.db.query("users").withIndex("by_archive", q => q.eq("archivedAt", undefined)).take(MAX_ROSTER + 1),
+      ctx.db.query("employees").withIndex("by_archive", q => q.eq("archivedAt", undefined)).take(MAX_ROSTER + 1),
       ctx.db.query("departments").take(MAX_ROSTER + 1),
       ctx.db.query("programs").take(MAX_ROSTER + 1),
     ]);

@@ -1,6 +1,6 @@
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
 import { modules } from "./test.setup";
@@ -79,6 +79,27 @@ async function fixture(role: Role = "teacher") {
   };
 }
 describe("Staff & Permissions", () => {
+  it("archives inactive accounts once, preserves attribution and cancels unclaimed invitations", async () => {
+    const f = await fixture();
+    await f.issue();
+    const args = { accounts: [f.userId], admins: [f.firstId, f.secondId], invitation: f.id };
+    const archive = internal.staffPermissions.archiveInactiveRoster;
+    await expect(f.t.mutation(archive, { ...args, accounts: [f.firstId] })).rejects.toThrow();
+    await f.t.mutation(archive, args);
+    await f.t.mutation(archive, args);
+    expect(await f.worker.mutation(api.users.syncCurrent, {})).toBe(f.userId);
+    expect(await f.worker.query(api.users.current, {})).toMatchObject({ status: "suspended" });
+    await expect(f.worker.action(permissions.accept, { code })).rejects.toThrow();
+    await expect(f.issue()).rejects.toThrow();
+    await expect(f.first.mutation(api.admin.updateUser, { userId: f.userId, status: "pending" })).rejects.toThrow();
+    for (const admin of [f.first, f.second]) {
+      const result = await admin.mutation(api.recordAccess.read, f.directory);
+      expect(result.rows.map((r: { id: string }) => r.id).sort()).toEqual([...args.admins].sort());
+    }
+    const actions = await f.t.run(ctx => ctx.db.query("auditLogs").collect());
+    expect(actions.filter(a => a.action === "user.archived")).toHaveLength(1);
+    expect(actions.filter(a => a.action === "employee.invitation_revoked")).toHaveLength(1);
+  });
   it("both independent administrator sessions can open the existing audited list and new directory", async () => {
     const f = await fixture();
     for (const admin of [f.first, f.second]) {

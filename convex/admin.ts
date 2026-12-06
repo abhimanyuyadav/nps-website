@@ -396,6 +396,7 @@ const userDocumentValidator = v.object({
   roles: v.array(roleValidator),
   status: userStatusValidator,
   lastLoginAt: v.optional(v.number()),
+  archivedAt: v.optional(v.number()),
   createdAt: v.number(),
   updatedAt: v.number(),
 });
@@ -2022,8 +2023,10 @@ export const listUsers = internalQuery({
       ? await ctx.db
           .query("users")
           .withIndex("by_status", (q) => q.eq("status", args.status!))
+          .filter(q => q.eq(q.field("archivedAt"), undefined))
           .paginate(boundedPaginationOpts(args.paginationOpts))
-      : await ctx.db.query("users").order("desc").paginate(boundedPaginationOpts(args.paginationOpts));
+      : await ctx.db.query("users").withIndex("by_archive", q => q.eq("archivedAt", undefined))
+          .order("desc").paginate(boundedPaginationOpts(args.paginationOpts));
   },
 });
 
@@ -2070,6 +2073,7 @@ export const updateUser = mutation({
     const actor = await requireRole(ctx, ["admin"]);
     const target = await ctx.db.get("users", args.userId);
     if (!target) throw new ConvexError({ code: "NOT_FOUND", message: "User was not found." });
+    if (target.archivedAt !== undefined) throw new ConvexError("This account is archived.");
     const roles = args.roles ? [...new Set(args.roles)] : target.roles;
     const nextStatus = args.status ?? target.status;
     const employee = await ctx.db.query("employees").withIndex("by_user", q => q.eq("userId", target._id)).unique();

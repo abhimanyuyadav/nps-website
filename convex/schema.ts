@@ -173,10 +173,12 @@ export default defineSchema({
     verifiedBy: v.id("users"),
     verifiedAt: v.number(),
     invitationHash: v.optional(v.string()),
+    archivedAt: v.optional(v.number()),
     expiresAt: v.optional(v.number()),
   }).index("by_email", ["email"]).index("by_number", ["staffNumber"])
     .index("by_user", ["userId"]).index("by_department", ["departmentId"])
-    .index("by_invitation", ["invitationHash"]),
+    .index("by_invitation", ["invitationHash"])
+    .index("by_archive", ["archivedAt"]),
 
   users: defineTable({
     clerkUserId: v.string(),
@@ -186,11 +188,13 @@ export default defineSchema({
     phone: v.optional(v.string()),
     roles: v.array(roleValidator),
     status: userStatusValidator,
+    archivedAt: v.optional(v.number()),
     lastLoginAt: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_clerk_user_id", ["clerkUserId"])
+    .index("by_archive", ["archivedAt"])
     .index("by_email", ["email"])
     .index("by_status", ["status"]),
 

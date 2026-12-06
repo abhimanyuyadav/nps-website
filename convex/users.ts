@@ -75,6 +75,7 @@ export const syncCurrent = mutation({
       .unique();
 
     if (existing) {
+      if (existing.archivedAt !== undefined) return existing._id;
       await ctx.db.patch("users", existing._id, {
         email,
         name,
