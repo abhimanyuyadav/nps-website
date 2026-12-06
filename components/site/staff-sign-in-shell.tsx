@@ -16,15 +16,27 @@ export function StaffSignInShell({
       <header className="border-b-2 border-[#f0bd3a] bg-[#262873] text-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-8">
           <Link href="/" className="flex min-w-0 items-center gap-3 rounded focus-visible:outline-2">
-            {/* The same small crest is used in the standalone and Next.js sign-in pages. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/media/nps-logo.png"
-              alt=""
-              width="44"
-              height="44"
-              className="size-11 shrink-0 object-contain"
-            />
+            {/* Local images work in both the standalone and Next.js sign-in pages. */}
+            <span className="flex shrink-0 items-center gap-[clamp(3px,1vw,5px)]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/media/nepal-police-crest.png"
+                alt=""
+                width="44"
+                height="44"
+                className="size-[clamp(32px,7.8vw,44px)] object-contain"
+              />
+              <span className="size-[clamp(32px,7.8vw,44px)] overflow-hidden rounded-full">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/media/nps-logo.png"
+                  alt=""
+                  width="44"
+                  height="44"
+                  className="size-full origin-[50%_47%] scale-[1.41] object-contain"
+                />
+              </span>
+            </span>
             <span>
               <span className="block text-sm leading-tight font-extrabold sm:text-base">
                 Nepal Police School, Garuda
