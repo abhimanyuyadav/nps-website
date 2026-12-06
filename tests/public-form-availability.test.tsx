@@ -103,6 +103,17 @@ describe("public forms during incomplete configuration", () => {
     expect(screen.getByRole("link", { name: "Contact the school" })).toHaveAttribute("href", "/contact");
   });
 
+  it("pairs the police crest with the configured footer badge without white backgrounds", () => {
+    const { container } = render(<SiteFooter site={{ ...site, logoUrl: "/media/custom.png" }} />);
+    const brand = container.querySelector('footer a[href="/"]')!;
+    const icons = brand.querySelectorAll("img");
+    expect(icons).toHaveLength(2);
+    expect(icons[0].getAttribute("src")).toContain("nepal-police-crest.png");
+    expect(icons[1].getAttribute("src")).toContain("custom.png");
+    expect(brand.querySelector(".bg-white")).toBeNull();
+    expect(brand).toHaveTextContent(site.schoolName);
+  });
+
   it("replaces unavailable email subscription fields with a notices link", () => {
     render(<SiteFooter site={site} />);
     expect(screen.queryByRole("form")).not.toBeInTheDocument();

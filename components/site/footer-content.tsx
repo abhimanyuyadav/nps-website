@@ -81,14 +81,30 @@ export function FooterContent({
         <div className="mx-auto grid max-w-7xl gap-12 md:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
           <Reveal className="min-w-0">
             <Link href="/" className="group inline-flex max-w-full min-w-0 items-center gap-3">
-              <Image
-                src={site.logoUrl ?? "/media/nps-logo.png"}
-                alt=""
-                width={56}
-                height={56}
-                className="h-14 w-14 shrink-0 rounded-full bg-white object-contain transition duration-500 group-hover:scale-105"
-              />
-              <span className="min-w-0 text-sm leading-5 font-extrabold uppercase">
+              <span className="flex h-[clamp(40px,12vw,52px)] shrink-0 items-center gap-1.5 transition duration-500 group-hover:scale-105">
+                <Image
+                  src="/media/nepal-police-crest.png"
+                  alt=""
+                  width={132}
+                  height={132}
+                  unoptimized
+                  className="h-full w-auto object-contain"
+                />
+                <span className="aspect-square h-full overflow-hidden rounded-full">
+                  <Image
+                    src={site.logoUrl ?? "/media/nps-logo.png"}
+                    alt=""
+                    width={74}
+                    height={74}
+                    className={`h-full w-full object-contain ${
+                      !site.logoUrl || site.logoUrl === "/media/nps-logo.png"
+                        ? "origin-[50%_47%] scale-[1.41]"
+                        : ""
+                    }`}
+                  />
+                </span>
+              </span>
+              <span className="min-w-0 text-sm leading-5 font-extrabold text-balance uppercase">
                 {site.schoolName}
                 <br />
                 <span className="text-[11px] font-semibold tracking-[.12em] text-[#f0bd3a]">
