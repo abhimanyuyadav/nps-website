@@ -1,5 +1,7 @@
 import { convexTest } from "convex-test";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { createHmac } from "node:crypto";
+import { staffEmailPayload } from "../lib/security/staff-email-proof";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
@@ -79,6 +81,31 @@ async function fixture(role: Role = "teacher") {
   };
 }
 describe("Staff & Permissions", () => {
+  it("requires a current, subject-bound email proof when Clerk omits email claims", async () => {
+    const f = await fixture("staff");
+    await f.issue();
+    const secret = "s".repeat(48);
+    vi.stubEnv("FORM_SERVICE_SECRET", secret);
+    try {
+      const employee = f.t.withIdentity({ subject: "employee", name: "" });
+      const sign = (subject: string, issuedAt = Date.now()) => ({
+        email: f.record.email, issuedAt,
+        signature: createHmac("sha256", secret)
+          .update(staffEmailPayload(subject, f.record.email, issuedAt)).digest("hex"),
+      });
+      for (const emailProof of [undefined, sign("other"), sign("employee", Date.now()-61_000),
+        { ...sign("employee"), email: "other@example.test" }]) {
+        await expect(employee.mutation(api.users.syncCurrent, { emailProof })).rejects.toThrow();
+        await expect(employee.action(permissions.accept, { code, emailProof })).rejects.toThrow();
+      }
+      const emailProof = sign("employee");
+      expect(await employee.mutation(api.users.syncCurrent, { emailProof })).toBe(f.userId);
+      await employee.action(permissions.accept, { code, emailProof });
+      expect(await employee.query(permissions.workspace, {})).toMatchObject({ role: "staff" });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
   it("preserves the original code and deadline on unchanged saves by either admin", async () => {
     const f = await fixture("staff");
     await f.issue();

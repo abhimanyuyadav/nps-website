@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ConvexError } from "convex/values";
 import { getFunctionName } from "convex/server";
 import { EmployeeWorkspace } from "@/components/admin/employee-workspace";
+vi.mock("@/app/admin/staff-email-proof", () => ({ verifiedStaffEmail: async () => undefined }));
 
 const fake = vi.hoisted(() => ({
   joined: false,

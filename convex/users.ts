@@ -3,6 +3,7 @@ import { mutation, query, type QueryCtx } from "./_generated/server";
 import { currentUser, delegatedStaffRoles, isClerkStaffIdentity, requireClerkStaffIdentity } from "./lib/auth";
 import { normalizedEmail, plainText } from "./lib/input";
 import { writeAudit } from "./lib/audit";
+import { emailProof, verifyStaffEmail } from "./lib/staffEmailProof";
 import { employeeRole, roleValidator, userStatusValidator } from "./schema";
 
 const BOOTSTRAP_USER_SCAN_LIMIT = 1_000;
@@ -50,11 +51,12 @@ export const current = query({
 });
 
 export const syncCurrent = mutation({
-  args: {},
+  args: { emailProof },
   returns: v.id("users"),
-  handler: async (ctx) => {
+  handler: async (ctx, args) => {
     const identity = await requireClerkStaffIdentity(ctx);
-    if (!identity.email) {
+    const address = args.emailProof ? await verifyStaffEmail(identity, args.emailProof) : identity.email;
+    if (!address) {
       throw new ConvexError({
         code: "EMAIL_REQUIRED",
         message: "The Clerk JWT must include the email claim.",
@@ -62,24 +64,21 @@ export const syncCurrent = mutation({
     }
 
     const now = Date.now();
-    const email = normalizedEmail(identity.email);
-    const name = plainText(
-      identity.name ?? ([identity.givenName, identity.familyName].filter(Boolean).join(" ") || email),
-      "Name",
-      1,
-      120,
-    );
+    const email = normalizedEmail(address);
     const existing = await ctx.db
       .query("users")
       .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", identity.subject))
       .unique();
 
+    const name = plainText(identity.name?.trim() ||
+      [identity.givenName, identity.familyName].filter(Boolean).join(" ").trim() ||
+      existing?.name || email.slice(0, 120), "Name", 1, 120);
     if (existing) {
       if (existing.archivedAt !== undefined) return existing._id;
       await ctx.db.patch("users", existing._id, {
         email,
         name,
-        imageUrl: identity.pictureUrl,
+        imageUrl: identity.pictureUrl ?? existing.imageUrl,
         lastLoginAt: now,
         updatedAt: now,
       });

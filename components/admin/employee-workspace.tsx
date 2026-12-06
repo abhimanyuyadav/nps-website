@@ -5,6 +5,7 @@ import { ConvexError } from "convex/values";
 import { useAction, useQuery } from "convex/react";
 import { useState, type FormEvent } from "react";
 import { api } from "@/convex/_generated/api";
+import { verifiedStaffEmail } from "@/app/admin/staff-email-proof";
 import { Feedback, inputClass, primaryButtonClass, secondaryButtonClass, LoadingPanel } from "./ui";
 
 export function EmployeeWorkspace() {
@@ -29,7 +30,7 @@ function Join({ email }: { email?: string }) {
     setMessage("");
     setState("joining");
     try {
-      await accept({ code });
+      await accept({ code, emailProof: await verifiedStaffEmail() });
       setState("accepted");
       setMessage("Invitation accepted. Opening your workspace…");
     } catch (error) {

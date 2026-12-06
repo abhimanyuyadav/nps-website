@@ -14,6 +14,7 @@ import { currentUser, delegatedStaffRoles, requireClerkStaffIdentity, requireRol
 import { writeAudit } from "./lib/audit";
 import { normalizedEmail, optionalPhone, plainText } from "./lib/input";
 import { employeeRole } from "./schema";
+import { emailProof, verifyStaffEmail } from "./lib/staffEmailProof";
 
 type Context = QueryCtx | MutationCtx;
 const MAX_ROSTER = 1000;
@@ -141,7 +142,7 @@ export const applyInvitation = internalMutation({
   },
 });
 
-const acceptArgs = { code: v.string() };
+const acceptArgs = { code: v.string(), emailProof };
 export const accept = action({
   args: acceptArgs,
   handler: (ctx, args): Promise<null> =>
@@ -149,13 +150,11 @@ export const accept = action({
 });
 export const applyAccept = internalMutation({
   args: acceptArgs,
-  handler: async (ctx, { code }) => {
+  handler: async (ctx, { code, emailProof }) => {
     const identity = await requireClerkStaffIdentity(ctx);
-    if (
-      delegatedStaffRoles(identity) !== null ||
-      !identity.email ||
-      !(identity.emailVerified === true || identity.email_verified === true)
-    )
+    const address = emailProof ? await verifyStaffEmail(identity, emailProof)
+      : identity.emailVerified === true || identity.email_verified === true ? identity.email : undefined;
+    if (delegatedStaffRoles(identity) !== null || !address)
       throw new ConvexError("Sign in with your verified school-approved email.");
     const user = await currentUser(ctx);
     if (!user || user.status === "suspended")
@@ -173,7 +172,7 @@ export const applyAccept = internalMutation({
       employee.userId ||
       !employee.expiresAt ||
       employee.expiresAt <= Date.now() ||
-      employee.email !== normalizedEmail(identity.email) ||
+      employee.email !== normalizedEmail(address) ||
       (await employeeFor(ctx, user._id))
     )
       throw new ConvexError("This invitation is unavailable.");
