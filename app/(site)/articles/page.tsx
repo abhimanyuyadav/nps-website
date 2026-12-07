@@ -23,6 +23,7 @@ export default async function ArticlesPage({ searchParams }: { searchParams: Pro
     <>
       <PageHero
         eyebrow="Student voices"
+        image="/media/student-writing.webp"
         title="Student articles"
         description="Ideas, reflections, and stories written by students and reviewed before publication on the school website."
         crumbs={[{ label: "Articles" }]}
