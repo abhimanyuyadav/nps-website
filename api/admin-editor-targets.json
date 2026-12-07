@@ -441,6 +441,13 @@
     "aliases": ["photos inside an album", "gallery items", "एल्बमका फोटोहरू"]
   },
   {
+    "key": "student-articles-banner",
+    "href": "/admin/articles?photo=banner#student-articles-photo",
+    "label": "Student articles page background photo",
+    "aliases": ["student articles banner", "student articles background image", "articles directory photo", "विद्यार्थी लेख पृष्ठको पृष्ठभूमि फोटो"],
+    "roles": ["admin"]
+  },
+  {
     "key": "article-cover",
     "href": "/admin/articles?photo=cover",
     "label": "Student article cover photo",

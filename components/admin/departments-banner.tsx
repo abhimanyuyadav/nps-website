@@ -5,6 +5,7 @@ import { useRecordPages } from "./use-record-access";
 import Link from "next/link";
 import { useMutation } from "convex/react";
 import { useEffect, useState } from "react";
+import { studentArticlesDefaultImage } from "@/lib/content/student-articles-banner";
 import { departmentsDefaultImage } from "@/lib/content/departments-banner";
 import { AdminFeatureGate } from "./admin-gate";
 import { MediaEditorControl } from "./content-manager";
@@ -14,18 +15,34 @@ import { useMediaUpload } from "./use-media-upload";
 
 const imageTypes = ["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"];
 
-export function DepartmentsBanner({ section = "departments" }: { section?: "departments" | "campus-life" }) {
+const banners = {
+  departments: {
+    name: "Departments", title: "Academic departments", anchor: "department-photo",
+    body: "Explore the school's academic departments and their teachers.", defaultPhoto: departmentsDefaultImage,
+  },
+  "campus-life": {
+    name: "School life", title: "School life", anchor: "school-life-photo",
+    body: "Explore school life at NPS Garuda.", defaultPhoto: "",
+  },
+  articles: {
+    name: "Student articles", title: "Student articles", anchor: "student-articles-photo",
+    body: "Read writing by students at Nepal Police School, Garuda.", defaultPhoto: studentArticlesDefaultImage,
+  },
+} as const;
+
+type BannerSection = keyof typeof banners;
+
+export function DepartmentsBanner({ section = "departments" }: { section?: BannerSection }) {
   return (
-    <AdminFeatureGate requiredRoles={["admin", "publisher"]}>
+    <AdminFeatureGate requiredRoles={section === "articles" ? ["admin"] : ["admin", "publisher"]}>
       <BannerEditor section={section} />
     </AdminFeatureGate>
   );
 }
 
-function BannerEditor({ section }: { section: "departments" | "campus-life" }) {
+function BannerEditor({ section }: { section: BannerSection }) {
   const schoolLife = section === "campus-life";
-  const pageName = schoolLife ? "School life" : "Departments";
-  const defaultPhoto = schoolLife ? "" : departmentsDefaultImage;
+  const { name: pageName, defaultPhoto, title, body, anchor } = banners[section];
   const { results, status, loadMore } = useRecordPages(
     adminApi.listContent,
     { type: "pages" },
@@ -76,12 +93,8 @@ function BannerEditor({ section }: { section: "departments" | "campus-life" }) {
     try {
       const data: Record<string, unknown> = {
         slug: section,
-        title: page?.title ?? (schoolLife ? "School life" : "Academic departments"),
-        body:
-          page?.body ??
-          (schoolLife
-            ? "Explore school life at NPS Garuda."
-            : "Explore the school's academic departments and their teachers."),
+        title: page?.title ?? title,
+        body: page?.body ?? body,
         status: "published",
       };
       for (const key of ["summary", "template", "seo", "featured", "order", "publishAt", "expireAt"]) {
@@ -106,11 +119,11 @@ function BannerEditor({ section }: { section: "departments" | "campus-life" }) {
 
   return (
     <section
-      ref={scrollToLinkedEditor} id={schoolLife ? "school-life-photo" : "department-photo"}
+      ref={scrollToLinkedEditor} id={anchor}
       className="mb-6 scroll-mt-24 space-y-4 rounded-2xl border border-slate-200 bg-white p-5"
     >
       <h2 className="text-lg font-black">
-        {schoolLife ? "School life photo" : "Photo at the top of the Departments page"}
+        {section === "departments" ? "Photo at the top of the Departments page" : `${pageName} photo`}
       </h2>
       <p className="text-sm text-slate-600">
         Upload a school-approved photo or choose one you already uploaded for the{" "}
@@ -118,11 +131,12 @@ function BannerEditor({ section }: { section: "departments" | "campus-life" }) {
           {pageName} page
         </Link>
         .{" "}
+        {section === "articles" && "This photo appears behind the Student articles title. Use the default photo to bring back the notebook."}
         {schoolLife &&
           "The same photo appears at the top and beside Beyond lessons. Leave it empty to show text only."}
       </p>
-      {schoolLife && page && page.status !== "published" ? (
-        <p>Publish the School life page in the page editor before changing its public photo.</p>
+      {section !== "departments" && page && page.status !== "published" ? (
+        <p>Publish the {pageName} page in the page editor before changing its public photo.</p>
       ) : page || status === "Exhausted" ? (
         <fieldset disabled={busy} className="min-w-0 space-y-4">
           <label className="block text-sm font-bold">

@@ -2,11 +2,15 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { DepartmentsBanner } from "@/components/admin/departments-banner";
+import ArticlesPage from "@/app/(site)/articles/page";
 import SchoolLifePage from "@/app/(site)/campus-life/page";
 import DepartmentsPage from "@/app/(site)/departments/page";
 
 const m = vi.hoisted(() => ({ save: vi.fn(), upload: vi.fn(), pages: vi.fn(), getCmsPage: vi.fn() }));
-vi.mock("convex/server", () => ({ makeFunctionReference: (name: string) => name }));
+vi.mock("convex/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("convex/server")>()),
+  makeFunctionReference: (name: string) => name,
+}));
 vi.mock("@/components/admin/use-record-access", () => ({
   useRecordPages: () => ({ results: m.pages(), status: "Exhausted" }),
 }));
@@ -22,7 +26,7 @@ vi.mock("@/components/admin/admin-gate", () => ({
   AdminFeatureGate: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock("@/components/admin/use-media-upload", () => ({ useMediaUpload: () => m.upload }));
-vi.mock("@/lib/data/public", () => ({ getDepartments: async () => [], getCmsPage: m.getCmsPage }));
+vi.mock("@/lib/data/public", () => ({ getDepartments: async () => [], getStudentArticlePage: async () => ({ articles: [] }), getCmsPage: m.getCmsPage }));
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -117,4 +121,30 @@ it("publishes an uploaded photo to the School life page", async () => {
       },
     }),
   );
+});
+
+it("previews a new directory photo before publishing it to the articles page", async () => {
+  m.upload.mockResolvedValue("writing-photo");
+  render(<DepartmentsBanner section="articles" />);
+  const file = new File(["photo"], "writing.jpg", { type: "image/jpeg" });
+  fireEvent.change(screen.getByLabelText("Upload a photo"), { target: { files: [file] } });
+  await screen.findByText(/Photo uploaded/);
+  expect(m.upload).toHaveBeenCalledWith(file, "", "articles");
+  expect(m.save).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Publish photo" }));
+  await waitFor(() => expect(m.save).toHaveBeenCalledWith({
+    payload: { type: "pages", data: expect.objectContaining({
+      slug: "articles", heroImageId: "writing-photo", status: "published",
+    }) },
+  }));
+});
+
+it.each([
+  [null, "/media/student-writing.webp"],
+  [{ heroImageUrl: "/approved-writing.jpg" }, "/approved-writing.jpg"],
+])("uses the selected Student articles photo, with the notebook as its fallback", async (cmsPage, photo) => {
+  m.getCmsPage.mockResolvedValue(cmsPage);
+  const { container } = render(await ArticlesPage({ searchParams: Promise.resolve({}) }));
+  expect(m.getCmsPage).toHaveBeenCalledWith("articles");
+  expect(decodeURIComponent(container.querySelector("img")!.src)).toContain(photo);
 });

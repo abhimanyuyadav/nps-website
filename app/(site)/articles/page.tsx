@@ -4,7 +4,8 @@ import { EmptyState } from "@/components/site/empty-state";
 import { PageHero } from "@/components/site/page-hero";
 import { StudentArticleCard } from "@/components/site/student-article-card";
 import { contentMetadata } from "@/lib/content/public-metadata";
-import { getStudentArticlePage } from "@/lib/data/public";
+import { studentArticlesDefaultImage } from "@/lib/content/student-articles-banner";
+import { getCmsPage, getStudentArticlePage } from "@/lib/data/public";
 
 export const metadata = contentMetadata({
   title: "Student articles",
@@ -16,15 +17,18 @@ export const dynamic = "force-dynamic";
 
 export default async function ArticlesPage({ searchParams }: { searchParams: Promise<{ after?: string }> }) {
   const { after } = await searchParams;
-  const page = await getStudentArticlePage(25, after || null).catch(() => null);
+  const [page, settings] = await Promise.all([
+    getStudentArticlePage(25, after || null).catch(() => null),
+    getCmsPage("articles").catch(() => null),
+  ]);
   const articles = page?.articles ?? [];
 
   return (
     <>
       <PageHero
         eyebrow="Student voices"
-        image="/media/student-writing.webp"
-        imagePosition="right"
+        image={settings?.heroImageUrl || studentArticlesDefaultImage}
+        imagePosition={settings?.heroImageUrl ? "center" : "right"}
         title="Student articles"
         description="Ideas, reflections, and stories written by students and reviewed before publication on the school website."
         crumbs={[{ label: "Articles" }]}
