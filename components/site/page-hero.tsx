@@ -10,6 +10,7 @@ export function PageHero({
   description,
   image = "/media/campus-hero.png",
   imageAlt = "",
+  imagePosition = "center",
   crumbs = [],
 }: {
   eyebrow: string;
@@ -17,6 +18,7 @@ export function PageHero({
   description: string;
   image?: string | null;
   imageAlt?: string;
+  imagePosition?: "center" | "right";
   crumbs?: Crumb[];
 }) {
   return (
@@ -30,7 +32,7 @@ export function PageHero({
           fetchPriority="high"
           decoding="async"
           quality={65}
-          className="-z-20 object-cover"
+          className={imagePosition === "right" ? "-z-20 object-cover object-right" : "-z-20 object-cover"}
           sizes="100vw"
         />
       )}
