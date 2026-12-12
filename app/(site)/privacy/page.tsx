@@ -1,3 +1,4 @@
+import { getPageBannerPhoto } from "@/lib/data/public";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PolicyPage } from "@/components/content/policy-page";
@@ -6,9 +7,10 @@ export const metadata: Metadata = {
   description: "How the Nepal Police School, Garuda website handles personal information.",
   alternates: { canonical: "/privacy" },
 };
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
   return (
     <PolicyPage
+      image={await getPageBannerPhoto("/privacy")}
       eyebrow="Website policy"
       title="Privacy notice"
       description="How information is collected, used, protected, and managed when you use this website."

@@ -1,12 +1,14 @@
 import { PageHero } from "@/components/site/page-hero";
 
 export function PolicyPage({
+  image,
   eyebrow,
   title,
   description,
   updated,
   sections,
 }: {
+  image?: string;
   eyebrow: string;
   title: string;
   description: string;
@@ -15,7 +17,7 @@ export function PolicyPage({
 }) {
   return (
     <>
-      <PageHero eyebrow={eyebrow} title={title} description={description} crumbs={[{ label: title }]} />
+      <PageHero image={image} eyebrow={eyebrow} title={title} description={description} crumbs={[{ label: title }]} />
       <article className="px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
         <div className="mx-auto max-w-3xl">
           <p className="rounded-xl bg-slate-50 p-4 text-sm font-semibold text-slate-600">

@@ -5,7 +5,7 @@ import { FormUnavailable } from "@/components/forms/form-unavailable";
 import { hasPublicFormConfiguration } from "@/lib/server/form-configuration";
 import { DetailPage } from "@/components/site/detail-page";
 import { contentMetadata } from "@/lib/content/public-metadata";
-import { getEvent } from "@/lib/data/public";
+import { getEvent, getPageBannerPhoto } from "@/lib/data/public";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const item = await getEvent(slug);
@@ -23,7 +23,7 @@ export default async function EventDetail({ params }: { params: Promise<{ slug: 
   const item = await getEvent(slug);
   if (!item) notFound();
   return (
-    <DetailPage item={item} type="Event">
+    <DetailPage item={{ ...item, imageUrl: await getPageBannerPhoto(`/events/${slug}`, item.imageUrl) }} type="Event">
       {item.registrationOpen &&
         (hasPublicFormConfiguration() ? (
           <EventRegistrationForm eventSlug={item.slug} eventTitle={item.title} />

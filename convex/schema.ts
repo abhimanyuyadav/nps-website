@@ -879,6 +879,7 @@ export default defineSchema({
     owner: v.id("users"), storageId: v.id("_storage"), mimeType: v.string(), inputSize: v.number(),
   }).index("by_file", ["storageId"]),
   uploadScans: defineTable({ digest: v.string(), mimeType: v.string() }).index("by_digest", ["digest"]),
+  pageBannerPhotos: defineTable({path:v.string(),storageId:v.id("_storage")}).index("by_path",["path"]),
   mediaAssets: defineTable({
     storageId: v.id("_storage"),
     fileName: v.string(),

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowRight, Search } from "lucide-react";
 import { PageHero } from "@/components/site/page-hero";
 import { firstSearchParam } from "@/lib/content/search-param";
-import { getSearchCatalogue } from "@/lib/data/public";
+import { getSearchCatalogue, getPageBannerPhoto } from "@/lib/data/public";
 
 export const metadata: Metadata = { title: "Search", robots: { index: false, follow: true } };
 export default async function SearchPage({
@@ -25,6 +25,7 @@ export default async function SearchPage({
   return (
     <>
       <PageHero
+        image={await getPageBannerPhoto("/search")}
         eyebrow="Website search"
         title="Find school information"
         description="Search pages, facilities, faculty profiles, news, student articles, notices, and events."

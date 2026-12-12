@@ -17,11 +17,13 @@ type FeaturedProfile = {
 
 export function StandardPage({
   content,
+  bannerImage,
   parentLabel,
   parentHref,
   featuredProfile,
 }: {
   content: StandardPageContent;
+  bannerImage?: string;
   parentLabel: string;
   parentHref: string;
   featuredProfile?: FeaturedProfile;
@@ -32,7 +34,7 @@ export function StandardPage({
         eyebrow={content.eyebrow}
         title={content.title}
         description={content.description}
-        image={content.image}
+        image={bannerImage ?? content.image}
         crumbs={[{ label: parentLabel, href: parentHref }, { label: content.title }]}
       />
       <section className="px-4 py-16 sm:px-6 sm:py-20 lg:px-8">

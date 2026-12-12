@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DetailPage } from "@/components/site/detail-page";
 import { contentMetadata } from "@/lib/content/public-metadata";
-import { getNotice } from "@/lib/data/public";
+import { getNotice, getPageBannerPhoto } from "@/lib/data/public";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const item = await getNotice(slug);
@@ -19,5 +19,5 @@ export default async function NoticeDetail({ params }: { params: Promise<{ slug:
   const { slug } = await params;
   const item = await getNotice(slug);
   if (!item) notFound();
-  return <DetailPage item={item} type="Notice" />;
+  return <DetailPage item={{ ...item, imageUrl: await getPageBannerPhoto(`/notices/${slug}`, item.imageUrl) }} type="Notice" />;
 }

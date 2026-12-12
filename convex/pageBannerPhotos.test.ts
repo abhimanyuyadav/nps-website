@@ -1,0 +1,54 @@
+import { convexTest } from "convex-test";
+import { makeFunctionReference } from "convex/server";
+import { expect, it } from "vitest";
+import schema from "./schema";
+import { modules } from "./test.setup";
+import { withoutBuilding } from "../lib/content/page-photos";
+const save = makeFunctionReference<"mutation">("pageBannerPhotos:publish");
+const read = makeFunctionReference<"query">("pageBannerPhotos:getPublished");
+it("publishes and removes an approved banner on just the selected page", async () => {
+  const t = convexTest(schema, modules);
+  const actor = await t.run((ctx) =>
+    ctx.db.insert("users", {
+      clerkUserId: "banner-staff",
+      name: "Editor",
+      email: "editor@example.edu.np",
+      roles: ["publisher"],
+      status: "active",
+      createdAt: 1,
+      updatedAt: 1,
+    }),
+  );
+  const staff = t.withIdentity({
+    subject: "banner-staff",
+    issuer: process.env.CLERK_JWT_ISSUER_DOMAIN!,
+    email: "editor@example.edu.np",
+  });
+  const storageId = await t.run((ctx) => ctx.storage.store(new Blob(["sample"], { type: "image/webp" })));
+  const path = "/news/a-story";
+  await expect(t.mutation(save, { path, storageId })).rejects.toThrow();
+  await expect(staff.mutation(save, { path, storageId })).rejects.toThrow();
+  await t.run((ctx) =>
+    ctx.db.insert("mediaAssets", {
+      storageId,
+      fileName: "school.webp",
+      mimeType: "image/webp",
+      size: 6,
+      status: "ready",
+      uploadedBy: actor,
+      createdAt: 1,
+      updatedAt: 1,
+    }),
+  );
+  await staff.mutation(save, { path, storageId });
+  expect(await t.query(read, { path })).toBeTruthy();
+  expect(await t.query(read, { path: "/news/other" })).toBeNull();
+  await staff.mutation(save, { path, storageId: null });
+  expect(await t.query(read, { path })).toBeNull();
+  expect(await t.run((ctx) => ctx.storage.getUrl(storageId))).toBeTruthy();
+});
+it("keeps chosen photos and omits the old building even from saved cover URLs", () => {
+  expect(withoutBuilding("/media/campus-hero.png")).toBeUndefined();
+  expect(withoutBuilding("https://nepalpoliceschool.vercel.app/media/campus-hero.png?v=2")).toBeUndefined();
+  expect(withoutBuilding("/media/real.webp")).toBe("/media/real.webp");
+});

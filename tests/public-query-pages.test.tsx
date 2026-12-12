@@ -2,6 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const data = vi.hoisted(() => ({
+  getPageBannerPhoto: vi.fn(),
   getCmsPages: vi.fn(),
   getSearchCatalogue: vi.fn(),
   getDepartments: vi.fn(),
@@ -34,6 +35,7 @@ beforeEach(() => {
   for (const name of Object.keys(data) as Array<keyof typeof data>) {
     if (name !== "formatPublicDate") data[name].mockResolvedValue([]);
   }
+  data.getPageBannerPhoto.mockResolvedValue(undefined);
   data.getSearchCatalogue.mockResolvedValue([{title:"School notice",description:"Published school information",type:"Notice",href:"/notices/school-notice"}]);
   data.getNotices.mockResolvedValue([
     {

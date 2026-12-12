@@ -5,7 +5,7 @@ import { EmptyState } from "@/components/site/empty-state";
 import { PageHero } from "@/components/site/page-hero";
 import { FeaturedBadge } from "@/components/site/featured-badge";
 import { contentMetadata } from "@/lib/content/public-metadata";
-import { getGalleryAlbums } from "@/lib/data/public";
+import { getGalleryAlbums, getPageBannerPhoto } from "@/lib/data/public";
 
 export const metadata = contentMetadata({
   title: "School gallery",
@@ -21,7 +21,7 @@ export default async function GalleryPage() {
         eyebrow="School gallery"
         title="Moments from our learning community"
         description="Approved photographs and albums from school programmes, activities, and school life."
-        image="/media/campus-hero.png"
+        image={await getPageBannerPhoto("/campus-life/gallery")}
         crumbs={[{ label: "School life", href: "/campus-life" }, { label: "Gallery" }]}
       />
       <section className="px-4 py-16 sm:px-6 sm:py-20 lg:px-8">

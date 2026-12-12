@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { StandardPage } from "@/components/site/standard-page";
 import { admissionPages } from "@/lib/content/site-pages";
 import { cmsPageToStandard } from "@/lib/content/cms-page";
-import { getCmsPage } from "@/lib/data/public";
+import { getCmsPage, getPageBannerPhoto } from "@/lib/data/public";
 import { contentMetadata } from "@/lib/content/public-metadata";
 export async function generateMetadata({
   params,
@@ -27,5 +27,5 @@ export default async function AdmissionSectionPage({ params }: { params: Promise
   const configured = await getCmsPage(`admissions/${section}`);
   const content = configured ? cmsPageToStandard(configured, "Admissions") : admissionPages[section];
   if (!content) notFound();
-  return <StandardPage content={content} parentLabel="Admissions" parentHref="/admissions" />;
+  return <StandardPage content={content} bannerImage={await getPageBannerPhoto(`/admissions/${section}`, content.image)} parentLabel="Admissions" parentHref="/admissions" />;
 }

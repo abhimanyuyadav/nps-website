@@ -4,7 +4,7 @@ import { EmptyState } from "@/components/site/empty-state";
 import { PageHero } from "@/components/site/page-hero";
 import { FeaturedBadge } from "@/components/site/featured-badge";
 import { contentMetadata } from "@/lib/content/public-metadata";
-import { formatPublicDate, getDocuments } from "@/lib/data/public";
+import { formatPublicDate, getDocuments, getPageBannerPhoto } from "@/lib/data/public";
 import { firstSearchParam } from "@/lib/content/search-param";
 export const metadata = contentMetadata({
   title: "Downloads",
@@ -23,6 +23,7 @@ export default async function DownloadsPage({
   return (
     <>
       <PageHero
+        image={await getPageBannerPhoto("/downloads")}
         eyebrow="Resources"
         title="Downloads and documents"
         description="Find approved school forms, schedules, guidance, and other published resources."

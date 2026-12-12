@@ -1,3 +1,4 @@
+import { getPageBannerPhoto } from "@/lib/data/public";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PolicyPage } from "@/components/content/policy-page";
@@ -6,9 +7,10 @@ export const metadata: Metadata = {
   description: "Accessibility approach and support for the Nepal Police School, Garuda website.",
   alternates: { canonical: "/accessibility" },
 };
-export default function AccessibilityPage() {
+export default async function AccessibilityPage() {
   return (
     <PolicyPage
+      image={await getPageBannerPhoto("/accessibility")}
       eyebrow="Website accessibility"
       title="Access for every visitor"
       description="Our approach to readable, navigable, and usable school information."

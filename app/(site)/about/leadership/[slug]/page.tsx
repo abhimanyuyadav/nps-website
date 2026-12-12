@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowLeft, Clock3, Mail, UserRound } from "lucide-react";
 import { notFound } from "next/navigation";
 import { PageHero } from "@/components/site/page-hero";
-import { getLeader } from "@/lib/data/public";
+import { getLeader, getPageBannerPhoto } from "@/lib/data/public";
 import { contentMetadata } from "@/lib/content/public-metadata";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
@@ -27,7 +27,7 @@ export default async function LeadershipProfilePage({ params }: { params: Promis
         eyebrow={leader.designation}
         title={leader.name}
         description="Leadership profile and office message"
-        image="/media/campus-hero.png"
+        image={await getPageBannerPhoto(`/about/leadership/${slug}`)}
         crumbs={[
           { label: "About", href: "/about" },
           { label: "Leadership", href: "/about/leadership" },

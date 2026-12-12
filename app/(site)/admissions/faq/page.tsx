@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ChevronDown, HelpCircle, Search } from "lucide-react";
 import { EmptyState } from "@/components/site/empty-state";
 import { PageHero } from "@/components/site/page-hero";
-import { getFaqs } from "@/lib/data/public";
+import { getFaqs, getPageBannerPhoto } from "@/lib/data/public";
 import { firstSearchParam } from "@/lib/content/search-param";
 
 export const metadata: Metadata = {
@@ -36,6 +36,7 @@ export default async function FrequentlyAskedQuestionsPage({
   return (
     <>
       <PageHero
+        image={await getPageBannerPhoto("/admissions/faq")}
         eyebrow="Admissions help"
         title="Frequently asked questions"
         description="Find concise, administration-approved answers. Current notices and direct school communication remain authoritative for dates, fees, and intake decisions."

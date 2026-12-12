@@ -1,3 +1,4 @@
+import { withoutBuilding } from "@/lib/content/page-photos";
 import Image from "@/components/site/public-image";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
@@ -8,7 +9,7 @@ export function PageHero({
   eyebrow,
   title,
   description,
-  image = "/media/campus-hero.png",
+  image,
   imageAlt = "",
   imagePosition = "center",
   crumbs = [],
@@ -21,11 +22,12 @@ export function PageHero({
   imagePosition?: "center" | "right";
   crumbs?: Crumb[];
 }) {
+  const photo = withoutBuilding(image);
   return (
     <section className="relative isolate overflow-hidden bg-[#1e1f5c] px-4 py-16 text-white sm:px-6 sm:py-20 lg:px-8 lg:py-24">
-      {image && (
+      {photo && (
         <Image
-          src={image}
+          src={photo}
           alt={imageAlt}
           fill
           loading="eager"

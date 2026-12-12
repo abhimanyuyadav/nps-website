@@ -1,3 +1,4 @@
+import { getPageBannerPhoto } from "@/lib/data/public";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PolicyPage } from "@/components/content/policy-page";
@@ -6,9 +7,10 @@ export const metadata: Metadata = {
   description: "Terms for using the Nepal Police School, Garuda website.",
   alternates: { canonical: "/terms" },
 };
-export default function TermsPage() {
+export default async function TermsPage() {
   return (
     <PolicyPage
+      image={await getPageBannerPhoto("/terms")}
       eyebrow="Website policy"
       title="Terms of use"
       description="Conditions that apply when accessing school information, forms, downloads, and interactive services."

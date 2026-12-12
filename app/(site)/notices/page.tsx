@@ -3,7 +3,7 @@ import { AlertTriangle, ArrowRight, Download, FileText, UsersRound } from "lucid
 import { EmptyState } from "@/components/site/empty-state";
 import { PageHero } from "@/components/site/page-hero";
 import { contentMetadata } from "@/lib/content/public-metadata";
-import { formatPublicDate, getNotices } from "@/lib/data/public";
+import { formatPublicDate, getNotices, getPageBannerPhoto } from "@/lib/data/public";
 import { firstSearchParam } from "@/lib/content/search-param";
 export const metadata = contentMetadata({
   title: "Official notices",
@@ -28,6 +28,7 @@ export default async function NoticesPage({
   return (
     <>
       <PageHero
+        image={await getPageBannerPhoto("/notices")}
         eyebrow="Official information"
         title="Notices and announcements"
         description="Search published school notices, admissions updates, examination information, and downloadable announcements."

@@ -1,3 +1,4 @@
+import { withoutBuilding } from "../content/page-photos";
 import "server-only";
 import { searchCollections, type SearchCollection, type SearchEntry, type DiscoveryCollection, type DiscoveryRoute } from "../content/discovery";
 import { validTimeZone } from "@/lib/content/public-dates";
@@ -744,6 +745,11 @@ export async function getCmsPages(
     ...(options.featured === undefined ? {} : { featured: options.featured }),
   });
   return prioritizeFeatured(asRecords(data).map(normalizeCmsPage));
+}
+
+export async function getPageBannerPhoto(path: string, existing?: string | null) {
+  const selected = await queryConvex<string | null>("pageBannerPhotos:getPublished", { path });
+  return withoutBuilding(selected || existing);
 }
 
 export async function getCmsPage(slug: string): Promise<PublicCmsPage | null> {

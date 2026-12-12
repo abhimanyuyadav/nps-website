@@ -6,7 +6,7 @@ import PublicImage from "@/components/site/public-image";
 import { EmptyState } from "@/components/site/empty-state";
 import { PageHero } from "@/components/site/page-hero";
 import { contentMetadata } from "@/lib/content/public-metadata";
-import { getGalleryAlbum } from "@/lib/data/public";
+import { getGalleryAlbum, getPageBannerPhoto } from "@/lib/data/public";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
@@ -32,7 +32,7 @@ export default async function GalleryAlbumPage({ params }: { params: Promise<{ s
         eyebrow="School gallery"
         title={album.title}
         description={album.description ?? "Approved photographs and media from the school community."}
-        image={album.coverUrl ?? "/media/campus-hero.png"}
+        image={await getPageBannerPhoto(`/campus-life/gallery/${slug}`, album.coverUrl)}
         crumbs={[
           { label: "School life", href: "/campus-life" },
           { label: "Gallery", href: "/campus-life/gallery" },
