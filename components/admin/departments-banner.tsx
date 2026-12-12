@@ -24,6 +24,10 @@ const banners = {
     name: "School life", title: "School life", anchor: "school-life-photo",
     body: "Explore school life at NPS Garuda.", defaultPhoto: "",
   },
+  news: {
+    name: "News", title: "News and stories", anchor: "news-photo",
+    body: "Published news from Nepal Police School, Garuda.", defaultPhoto: "",
+  },
   articles: {
     name: "Student articles", title: "Student articles", anchor: "student-articles-photo",
     body: "Read writing by students at Nepal Police School, Garuda.", defaultPhoto: studentArticlesDefaultImage,
@@ -132,6 +136,7 @@ function BannerEditor({ section }: { section: BannerSection }) {
         </Link>
         .{" "}
         {section === "articles" && "This photo appears behind the Student articles title. Use the default photo to bring back the notebook."}
+        {section === "news" && "Leave the photo empty to show the school-blue background."}
         {schoolLife &&
           "The same photo appears at the top and beside Beyond lessons. Leave it empty to show text only."}
       </p>
@@ -181,7 +186,7 @@ function BannerEditor({ section }: { section: BannerSection }) {
                   setMessage(null);
                 }}
               >
-                {schoolLife ? "Remove photo" : "Use the default photo"}
+                {!defaultPhoto ? "Remove photo" : "Use the default photo"}
               </button>
             )}
           </div>

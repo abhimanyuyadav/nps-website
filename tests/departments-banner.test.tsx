@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { DepartmentsBanner } from "@/components/admin/departments-banner";
 import ArticlesPage from "@/app/(site)/articles/page";
+import NewsPage from "@/app/(site)/news/page";
 import SchoolLifePage from "@/app/(site)/campus-life/page";
 import DepartmentsPage from "@/app/(site)/departments/page";
 
@@ -26,7 +27,7 @@ vi.mock("@/components/admin/admin-gate", () => ({
   AdminFeatureGate: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock("@/components/admin/use-media-upload", () => ({ useMediaUpload: () => m.upload }));
-vi.mock("@/lib/data/public", () => ({ getDepartments: async () => [], getStudentArticlePage: async () => ({ articles: [] }), getCmsPage: m.getCmsPage }));
+vi.mock("@/lib/data/public", () => ({ getNews: async () => [], getDepartments: async () => [], getStudentArticlePage: async () => ({ articles: [] }), getCmsPage: m.getCmsPage }));
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -147,4 +148,27 @@ it.each([
   const { container } = render(await ArticlesPage({ searchParams: Promise.resolve({}) }));
   expect(m.getCmsPage).toHaveBeenCalledWith("articles");
   expect(decodeURIComponent(container.querySelector("img")!.src)).toContain(photo);
+});
+
+it("shows a plain News banner until a school photo is published", async () => {
+  m.getCmsPage.mockResolvedValue(null);
+  const view = render(await NewsPage());
+  expect(m.getCmsPage).toHaveBeenCalledWith("news");
+  expect(view.container.querySelector("img")).toBeNull();
+  m.getCmsPage.mockResolvedValue({ heroImageUrl: "/school-news.jpg" });
+  view.rerender(await NewsPage());
+  expect(decodeURIComponent(view.container.querySelector("img")!.src)).toContain("/school-news.jpg");
+});
+
+it("saves the News banner independently of individual news stories", async () => {
+  m.upload.mockResolvedValue("news-photo-id");
+  render(<DepartmentsBanner section="news" />);
+  const file = new File(["photo"], "school.jpg", { type: "image/jpeg" });
+  fireEvent.change(screen.getByLabelText("Upload a photo"), { target: { files: [file] } });
+  await screen.findByText(/Photo uploaded/);
+  expect(m.save).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Publish photo" }));
+  await waitFor(() => expect(m.save).toHaveBeenCalledWith({
+    payload: { type: "pages", data: expect.objectContaining({slug: "news", heroImageId: "news-photo-id"}) }
+  }));
 });

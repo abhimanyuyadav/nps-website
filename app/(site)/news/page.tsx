@@ -2,19 +2,20 @@ import { ContentCard } from "@/components/site/content-card";
 import { EmptyState } from "@/components/site/empty-state";
 import { PageHero } from "@/components/site/page-hero";
 import { contentMetadata } from "@/lib/content/public-metadata";
-import { getNews } from "@/lib/data/public";
+import { getCmsPage, getNews } from "@/lib/data/public";
 export const metadata = contentMetadata({
   title: "School news",
   description: "Published news and stories from Nepal Police School, Garuda.",
   path: "/news",
 });
 export default async function NewsPage() {
-  const news = await getNews(100);
+  const [news, page] = await Promise.all([getNews(100), getCmsPage("news").catch(() => null)]);
   return (
     <>
       <PageHero
         eyebrow="School updates"
         title="News and stories"
+        image={page?.heroImageUrl || null}
         description="Published updates from teaching, learning, activities, and the wider school community."
         crumbs={[{ label: "News" }]}
       />
