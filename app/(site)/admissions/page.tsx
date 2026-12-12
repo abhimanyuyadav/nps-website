@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { contentMetadata } from "@/lib/content/public-metadata";
 import { OverviewPage } from "@/components/content/overview-page";
 import { pageParagraphs } from "@/lib/content/cms-page";
-import { getCmsPage, getSiteProfile } from "@/lib/data/public";
+import { getCmsPage, getSiteProfile, getPageBannerPhoto } from "@/lib/data/public";
 
 export async function generateMetadata(): Promise<Metadata> {
   const page = await getCmsPage("admissions");
@@ -17,7 +17,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AdmissionsPage() {
-  const [page, site] = await Promise.all([getCmsPage("admissions"), getSiteProfile()]);
+  const [page, site, feature] = await Promise.all([
+    getCmsPage("admissions"),
+    getSiteProfile(),
+    getPageBannerPhoto("/admissions#feature-photo", "/media/nps-hero-gate.png"),
+  ]);
   const paragraphs = page ? pageParagraphs(page) : [];
   return (
     <OverviewPage
@@ -35,7 +39,7 @@ export default async function AdmissionsPage() {
         "Availability, deadlines, eligibility, required documents, assessments, and fees can vary by intake. This website separates general guidance from time-sensitive notices so families can make informed decisions."
       }
       additionalCopy={paragraphs.slice(1)}
-      featureImage="/media/nps-hero-gate.png"
+      featureImage={feature}
       cardHeading="Admissions information"
       cards={[
         {

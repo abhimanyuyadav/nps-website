@@ -3,7 +3,12 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-const data = vi.hoisted(() => ({ getSiteProfile: vi.fn(), getCmsPage: vi.fn(), getEvent: vi.fn() }));
+const data = vi.hoisted(() => ({
+  getPageBannerPhoto: vi.fn(),
+  getSiteProfile: vi.fn(),
+  getCmsPage: vi.fn(),
+  getEvent: vi.fn(),
+}));
 vi.mock("@/lib/data/public", () => data);
 vi.mock("@/components/site/page-hero", () => ({ PageHero: () => null }));
 vi.mock("@/components/site/detail-page", () => ({

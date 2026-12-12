@@ -52,7 +52,13 @@ function TeacherCard({ teacher, label }: { teacher: PublicTeacher; label?: strin
   );
 }
 
-export function DepartmentDetailPage({ department }: { department: PublicDepartment }) {
+export function DepartmentDetailPage({
+  department,
+  banner,
+}: {
+  department: PublicDepartment;
+  banner?: string;
+}) {
   const faculty = department.teachers.filter((teacher) => teacher.id !== department.headTeacher?.id);
 
   return (
@@ -61,7 +67,7 @@ export function DepartmentDetailPage({ department }: { department: PublicDepartm
         eyebrow="Academic department"
         title={department.name}
         description={department.description}
-        image="/media/science-lab.png"
+        image={banner}
         crumbs={[{ label: "Departments", href: "/departments" }, { label: department.name }]}
       />
       <section className="px-4 py-16 sm:px-6 sm:py-20 lg:px-8">

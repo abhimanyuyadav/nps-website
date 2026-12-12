@@ -4,21 +4,24 @@ import { ArrowRight, UserRound } from "lucide-react";
 import { EmptyState } from "@/components/site/empty-state";
 import { PageHero } from "@/components/site/page-hero";
 import { contentMetadata } from "@/lib/content/public-metadata";
-import { getLeadership } from "@/lib/data/public";
+import { getLeadership, getPageBannerPhoto } from "@/lib/data/public";
 export const metadata = contentMetadata({
   title: "School leadership",
   description: "Verified leadership profiles and office messages from Nepal Police School, Garuda.",
   path: "/about/leadership",
 });
 export default async function LeadershipPage() {
-  const leaders = await getLeadership();
+  const [leaders, banner] = await Promise.all([
+    getLeadership(),
+    getPageBannerPhoto("/about/leadership", "/media/nps-staff-group.jpg"),
+  ]);
   return (
     <>
       <PageHero
         eyebrow="Our people"
         title="School leadership"
         description="Meet the offices responsible for institutional direction, academic coordination, student support, and day-to-day school operations."
-        image="/media/nps-staff-group.jpg"
+        image={banner}
         crumbs={[{ label: "About", href: "/about" }, { label: "Leadership" }]}
       />
       <section className="px-4 py-16 sm:px-6 sm:py-20 lg:px-8">

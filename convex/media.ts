@@ -342,6 +342,11 @@ export const upsertGalleryItem = mutation({
       if (existing.visible || changesVisibility || changesAlbum) await requireRole(ctx, MEDIA_PUBLISH_ROLES);
       await ctx.db.patch("galleryItems", existing._id, {
         ...baseValues,
+        // An older editor may submit the previous preview alongside a replacement file.
+        thumbnailUrl: baseValues.thumbnailUrl === existing.thumbnailUrl &&
+          (existing.storageId !== baseValues.storageId || (!baseValues.storageId && existing.url !== baseValues.url) ||
+            existing.mediaType !== baseValues.mediaType)
+          ? undefined : baseValues.thumbnailUrl,
         visible: args.item.visible ?? existing.visible,
       });
       await writeAudit(ctx, actor, {

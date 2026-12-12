@@ -4,7 +4,7 @@ import { EmptyState } from "@/components/site/empty-state";
 import { PageHero } from "@/components/site/page-hero";
 import { FeaturedBadge } from "@/components/site/featured-badge";
 import { contentMetadata } from "@/lib/content/public-metadata";
-import { formatEventDateTimeRange, getEvents } from "@/lib/data/public";
+import { formatEventDateTimeRange, getEvents, getPageBannerPhoto } from "@/lib/data/public";
 import type { PublicEvent } from "@/lib/data/public";
 export const metadata = contentMetadata({
   title: "Events",
@@ -12,14 +12,18 @@ export const metadata = contentMetadata({
   path: "/events",
 });
 export default async function EventsPage() {
-  const [upcoming, past] = await Promise.all([getEvents("upcoming", 60), getEvents("past", 40)]);
+  const [upcoming, past, banner] = await Promise.all([
+    getEvents("upcoming", 60),
+    getEvents("past", 40),
+    getPageBannerPhoto("/events", "/media/sports-day.png"),
+  ]);
   return (
     <>
       <PageHero
         eyebrow="School calendar"
         title="Events and programmes"
         description="Confirmed school events, dates, venues, and registration information published in one place."
-        image="/media/sports-day.png"
+        image={banner}
         crumbs={[{ label: "Events" }]}
       />
       <section className="px-4 py-16 sm:px-6 sm:py-20 lg:px-8">

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { makeFunctionReference } from "convex/server";
 import { useQuery, useMutation } from "convex/react";
+import { usersApi } from "./convex-api";
 import { AdminFeatureGate } from "./admin-gate";
 import { MediaEditorControl } from "./content-manager";
 import { Feedback, inputClass, primaryButtonClass } from "./ui";
@@ -16,6 +17,20 @@ const currentPhoto = makeFunctionReference<
 const publishPhoto = makeFunctionReference<"mutation", { path: string; storageId: string | null }, null>(
   "pageBannerPhotos:publish",
 );
+const photoEditors = [
+  ["Homepage slides", "/admin/home-sections?section=hero"],
+  ["Homepage introduction", "/admin/home-sections?section=about"],
+  ["Website page banners", "/admin/pages?photo=heroImageId"],
+  ["School life", "/admin/pages?section=campus-life#school-life-photo"],
+  ["Departments", "/admin/departments#department-photo"],
+  ["School history", "/admin/history"],
+  ["Facility photos", "/admin/facilities?photo=imageId"],
+  ["Gallery photos", "/admin/gallery#gallery-items"],
+  ["Album covers", "/admin/gallery?photo=coverImageId"],
+  ["News banner", "/admin/news?photo=banner#news-photo"],
+  ["Student articles banner", "/admin/articles?photo=banner#student-articles-photo"],
+  ["Student article covers", "/admin/articles?photo=cover"],
+] as const;
 type Choice = { path: string; label: string };
 export function PagePhotoEditor({ choices }: { choices: Choice[] }) {
   const [path, setPath] = useState(choices[0].path);
@@ -34,8 +49,37 @@ export function PagePhotoEditor({ choices }: { choices: Choice[] }) {
           </select>
         </label>
         <PhotoField key={path} path={path} />
+        <MorePhotoEditors />
       </section>
     </AdminFeatureGate>
+  );
+}
+function MorePhotoEditors() {
+  const user = useQuery(usersApi.current, {});
+  return (
+    <details className="border-t border-slate-200 pt-4">
+      <summary className="cursor-pointer font-bold">More photo editors</summary>
+      <p className="mt-3 text-sm text-slate-600">
+        For editors that ask you to choose an uploaded photo, add it to the{" "}
+        <Link href="/admin/media" className="font-bold text-sky-800 underline">
+          media library
+        </Link>{" "}
+        first.
+      </p>
+      <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+        {photoEditors
+          .filter(
+            ([, href]) =>
+              !href.startsWith("/admin/articles") ||
+              (Array.isArray(user?.roles) && user.roles.includes("admin")),
+          )
+          .map(([title, href]) => (
+            <Link key={href} href={href} className="font-bold text-sky-800 underline">
+              {title}
+            </Link>
+          ))}
+      </div>
+    </details>
   );
 }
 function PhotoField({ path }: { path: string }) {
@@ -84,7 +128,7 @@ function PhotoField({ path }: { path: string }) {
   }
   return (
     <>
-      <Link className="font-bold text-sky-800 underline" href={path}>
+      <Link className="font-bold text-sky-800 underline" href={path.split("#")[0]}>
         View this page
       </Link>
       <fieldset className="space-y-4" disabled={busy || saved === undefined}>
@@ -117,12 +161,12 @@ function PhotoField({ path }: { path: string }) {
         </button>
         {(selection ?? saved?.storageId) && (
           <button className="ml-4 text-sm font-bold text-sky-800" onClick={() => setSelection("")}>
-            Remove background photo
+            Use the original photo or background
           </button>
         )}
       </fieldset>
       <p className="text-sm text-slate-600">
-        With no background photo selected, the page uses its existing cover if it has one, or the school-blue
+        Only the selected photo will change. Resetting it brings back the original photo or the school-blue
         background.
       </p>
       {busy && <p role="status">Saving…</p>}

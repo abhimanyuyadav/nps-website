@@ -18,12 +18,14 @@ type FeaturedProfile = {
 export function StandardPage({
   content,
   bannerImage,
+  sideImage,
   parentLabel,
   parentHref,
   featuredProfile,
 }: {
   content: StandardPageContent;
   bannerImage?: string;
+  sideImage?: string;
   parentLabel: string;
   parentHref: string;
   featuredProfile?: FeaturedProfile;
@@ -122,8 +124,8 @@ export function StandardPage({
             <div className="overflow-hidden rounded-2xl bg-slate-100">
               <div className="relative aspect-[4/3]">
                 <Image
-                  src={content.image ?? "/media/nps-campus-building.png"}
-                  alt="Nepal Police School grounds"
+                  src={sideImage ?? content.image ?? "/media/nps-campus-building.png"}
+                  alt=""
                   fill
                   className="object-cover"
                   sizes="(max-width: 1024px) 100vw, 320px"

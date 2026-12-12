@@ -112,8 +112,15 @@ function GalleryItemsData() {
     setForm((current) => ({
       ...current,
       mediaAssetId: id,
-      url: String(asset?.url ?? current.url),
-      mediaType: String(asset?.mimeType ?? "").startsWith("video/") ? "video" : "image",
+      url: asset ? "" : String(editing?.url ?? ""),
+      thumbnailUrl: asset ? "" : String(editing?.thumbnailUrl ?? ""),
+      mediaType: asset
+        ? String(asset.mimeType ?? "").startsWith("video/")
+          ? "video"
+          : "image"
+        : editing?.mediaType === "video"
+          ? "video"
+          : "image",
       alt: String(asset?.alt ?? current.alt),
     }));
   }
@@ -127,7 +134,9 @@ function GalleryItemsData() {
       const asset = media.find((item) => item._id === form.mediaAssetId);
       const storageId = typeof asset?.storageId === "string" ? asset.storageId : undefined;
       const url = form.url.trim();
-      if (!storageId && !url && typeof editing?.storageId !== "string") {
+      const keepFile = !asset && url === String(editing?.url ?? "") && form.mediaType === editing?.mediaType;
+      const savedId = storageId ?? (keepFile ? editing?.storageId : undefined);
+      if (!savedId && !url) {
         throw new Error("Choose an uploaded file or enter a link that starts with https://.");
       }
       if (!form.alt.trim()) throw new Error("Describe the photo or video for people who cannot see it.");
@@ -135,13 +144,9 @@ function GalleryItemsData() {
         ...(editing ? { id: editing._id } : {}),
         item: {
           albumId,
-          ...(storageId
-            ? { storageId }
-            : typeof editing?.storageId === "string"
-              ? { storageId: editing.storageId }
-              : {}),
+          ...(typeof savedId === "string" ? { storageId: savedId } : {}),
           ...(url ? { url } : {}),
-          ...(form.thumbnailUrl.trim() ? { thumbnailUrl: form.thumbnailUrl.trim() } : {}),
+          ...(keepFile && form.thumbnailUrl.trim() ? { thumbnailUrl: form.thumbnailUrl.trim() } : {}),
           mediaType: form.mediaType,
           alt: form.alt.trim(),
           ...(form.caption.trim() ? { caption: form.caption.trim() } : {}),
@@ -178,7 +183,11 @@ function GalleryItemsData() {
   }
 
   return (
-    <section ref={scrollToLinkedEditor} id="gallery-items" className="scroll-mt-24 mt-10 border-t border-slate-200 pt-9">
+    <section
+      ref={scrollToLinkedEditor}
+      id="gallery-items"
+      className="mt-10 scroll-mt-24 border-t border-slate-200 pt-9"
+    >
       <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="text-[10px] font-extrabold tracking-[.17em] text-sky-700 uppercase">Album contents</p>
@@ -353,12 +362,32 @@ function GalleryItemsData() {
               <label className="block text-sm font-bold sm:col-span-2">
                 Link to the photo or video
                 <input
-                  type="url"
+                  type={form.url.startsWith("/media/") ? "text" : "url"}
+                  disabled={Boolean(form.mediaAssetId)}
                   value={form.url}
                   onChange={(event) => setForm({ ...form, url: event.target.value })}
                   className={inputClass}
                 />
               </label>
+              {editing?.thumbnailUrl &&
+              (editing.storageId || editing.url !== editing.thumbnailUrl) &&
+              form.mediaType === "image" &&
+              !form.mediaAssetId &&
+              form.url === String(editing.url ?? "") ? (
+                <label className="flex items-center gap-2 text-sm font-bold sm:col-span-2">
+                  <input
+                    type="checkbox"
+                    checked={!form.thumbnailUrl}
+                    onChange={(event) =>
+                      setForm({
+                        ...form,
+                        thumbnailUrl: event.target.checked ? "" : String(editing.thumbnailUrl),
+                      })
+                    }
+                  />
+                  Show the saved photo instead of the old preview
+                </label>
+              ) : null}
               <label className="block text-sm font-bold">
                 File type
                 <select

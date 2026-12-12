@@ -3,7 +3,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { StandardPage } from "@/components/site/standard-page";
 import { cmsPageToStandard } from "@/lib/content/cms-page";
 import { schoolLifePages } from "@/lib/content/site-pages";
-import { getCmsPage } from "@/lib/data/public";
+import { getCmsPage, getPageBannerPhoto } from "@/lib/data/public";
 import { contentMetadata } from "@/lib/content/public-metadata";
 
 export async function generateMetadata({
@@ -32,5 +32,18 @@ export default async function SchoolLifeSectionPage({ params }: { params: Promis
   const configured = await getCmsPage(`campus-life/${section}`);
   const content = configured ? cmsPageToStandard(configured, "School life") : schoolLifePages[section];
   if (!content) notFound();
-  return <StandardPage content={content} parentLabel="School life" parentHref="/campus-life" />;
+  const path = `/campus-life/${section}`;
+  const [bannerImage, sideImage] = await Promise.all([
+    getPageBannerPhoto(path, content.image),
+    getPageBannerPhoto(`${path}#side-photo`, content.image),
+  ]);
+  return (
+    <StandardPage
+      content={content}
+      bannerImage={bannerImage}
+      sideImage={sideImage}
+      parentLabel="School life"
+      parentHref="/campus-life"
+    />
+  );
 }

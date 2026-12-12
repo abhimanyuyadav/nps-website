@@ -40,6 +40,20 @@ it("publishes and removes an approved banner on just the selected page", async (
       updatedAt: 1,
     }),
   );
+  const side = "/campus-life/activities#side-photo";
+  for (const key of [
+    side,
+    "/events",
+    "/departments/science",
+    "/teachers/test-teacher",
+    "/admissions#feature-photo",
+    "/admissions/eligibility#side-photo",
+  ]) {
+    await staff.mutation(save, { path: key, storageId });
+    expect(await t.query(read, { path: key })).toBeTruthy();
+  }
+  expect(await t.query(read, { path: "/campus-life/activities" })).toBeNull();
+  await expect(staff.mutation(save, { path: "/events#invalid", storageId })).rejects.toThrow();
   await staff.mutation(save, { path, storageId });
   expect(await t.query(read, { path })).toBeTruthy();
   expect(await t.query(read, { path: "/news/other" })).toBeNull();

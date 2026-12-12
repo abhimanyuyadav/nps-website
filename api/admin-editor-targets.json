@@ -445,7 +445,7 @@
     "href": "/admin/pages?section=background-photos",
     "label": "Page background photos",
     "roles": ["admin", "publisher"],
-    "aliases": ["change page banners", "gallery background photo", "leadership background photo", "policy page banner", "admissions background photos"]
+    "aliases": ["change page banners", "activities banner", "activities side photo", "events banner", "teacher profile banner", "department profile banner", "admissions side photo", "gallery background photo", "leadership background photo", "policy page banner", "admissions background photos"]
   },
   {
     "key": "news-banner",

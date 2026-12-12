@@ -800,6 +800,25 @@ describe("media pagination invariants", () => {
     ).resolves.toBeNull();
   });
 
+  it("keeps a gallery preview on a caption edit but clears it when the photo changes", async () => {
+    const t = convexTest(schema, modules);
+    const adminId = await insertUser(t, "photo-admin", ["admin"]);
+    const albumId = await t.run((ctx) => ctx.db.insert("galleryAlbums", {
+      slug: "school-photos", title: "School photos", featured: false, order: 0,
+      seo: {}, status: "draft", createdBy: adminId, updatedBy: adminId, createdAt: 1, updatedAt: 1,
+    }));
+    const admin = t.withIdentity({ subject: "photo-admin" });
+    const item = {albumId, url: "/media/sports-day.png", thumbnailUrl: "/media/sports-day.png",
+      mediaType: "image" as const, alt: "Sports day", visible: true};
+    const id = await admin.mutation(api.media.upsertGalleryItem,{item});
+    await admin.mutation(api.media.upsertGalleryItem,{id,item:{...item,caption:"Sports"}});
+    expect((await t.run(ctx=>ctx.db.get("galleryItems",id)))?.thumbnailUrl).toBe(item.thumbnailUrl);
+    await admin.mutation(api.media.upsertGalleryItem,{id,item:{...item,url:"/media/new-school-photo.jpg"}});
+    const row = await t.run(ctx=>ctx.db.get("galleryItems",id));
+    expect(row?.thumbnailUrl).toBeUndefined();
+    expect(row?.url).toBe("/media/new-school-photo.jpg");
+  });
+
   it("paginates gallery items without a fixed album-size ceiling", async () => {
     const t = convexTest(schema, modules);
     const adminId = await insertUser(t, "gallery-admin", ["admin"]);

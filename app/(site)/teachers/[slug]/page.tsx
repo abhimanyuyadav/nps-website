@@ -5,7 +5,7 @@ import { ArrowLeft, BookMarked, BookOpen, GraduationCap, Mail, Phone, Users } fr
 import { notFound } from "next/navigation";
 import { PageHero } from "@/components/site/page-hero";
 import { contentMetadata } from "@/lib/content/public-metadata";
-import { getTeacher } from "@/lib/data/public";
+import { getTeacher, getPageBannerPhoto } from "@/lib/data/public";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const teacher = await getTeacher(slug);
@@ -20,7 +20,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 export default async function TeacherPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const teacher = await getTeacher(slug);
+  const [teacher, banner] = await Promise.all([
+    getTeacher(slug),
+    getPageBannerPhoto(`/teachers/${slug}`, "/media/nps-staff-group.jpg"),
+  ]);
   if (!teacher) notFound();
   return (
     <>
@@ -28,7 +31,7 @@ export default async function TeacherPage({ params }: { params: Promise<{ slug: 
         eyebrow={teacher.department}
         title={teacher.name}
         description={`${teacher.designation} · Nepal Police School, Garuda`}
-        image="/media/nps-staff-group.jpg"
+        image={banner}
         crumbs={[
           { label: "Departments", href: "/departments" },
           { label: teacher.department, href: `/departments/${teacher.departmentSlug}` },

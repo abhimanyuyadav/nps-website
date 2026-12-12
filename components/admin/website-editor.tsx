@@ -341,7 +341,10 @@ export function websiteEditorSectionsForRoles(roles: readonly string[]): Website
     const destinations = [...parents];
     for (const editor of editors) {
       const base = editor.href.split(/[?#]/, 1)[0];
-      if (section.key === "sitewide" && base === "/admin/pages" && editor.href.includes("section=")) continue;
+      if (
+        section.key === "sitewide" && base === "/admin/pages" &&
+        editor.href.includes("section=") && editor.key !== "page-background-photos"
+      ) continue;
       const parent = parents.find(
         (dest) => dest.href === base || dest.href === editor.href.split("#")[0].split("&")[0],
       );

@@ -4,7 +4,7 @@ import { ArrowLeft, MessageSquareQuote } from "lucide-react";
 import { EmptyState } from "@/components/site/empty-state";
 import { PageHero } from "@/components/site/page-hero";
 import { contentMetadata } from "@/lib/content/public-metadata";
-import { getTestimonials } from "@/lib/data/public";
+import { getTestimonials, getPageBannerPhoto } from "@/lib/data/public";
 
 export const metadata = contentMetadata({
   title: "Community voices",
@@ -13,14 +13,17 @@ export const metadata = contentMetadata({
 });
 
 export default async function TestimonialsPage() {
-  const testimonials = await getTestimonials(100);
+  const [testimonials, banner] = await Promise.all([
+    getTestimonials(100),
+    getPageBannerPhoto("/about/testimonials", "/media/nps-staff-group.jpg"),
+  ]);
   return (
     <>
       <PageHero
         eyebrow="Our community"
         title="Community voices"
         description="Approved reflections from people connected with our school community, published with administrative review."
-        image="/media/nps-staff-group.jpg"
+        image={banner}
         crumbs={[{ label: "About", href: "/about" }, { label: "Community voices" }]}
       />
       <section className="px-4 py-16 sm:px-6 sm:py-20 lg:px-8">

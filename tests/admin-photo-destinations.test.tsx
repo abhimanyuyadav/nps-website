@@ -2,12 +2,14 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
+import AdminNewsPage from "@/app/admin/news/page";
 import targets from "@/api/admin-editor-targets.json";
 import { destinations } from "@/lib/admin/ask-admin";
 import { adminNavigation, primaryAdminNavigation } from "@/components/admin/admin-shell";
 import { AdminCollectionPage } from "@/components/admin/content-manager";
 import { filterWebsiteEditorSections, websiteEditorSectionsForRoles } from "@/components/admin/website-editor";
 
+vi.mock("@/components/admin/use-media-upload", () => ({ useMediaUpload: () => vi.fn() }));
 vi.mock("@/components/admin/admin-gate", () => ({
   AdminFeatureGate: ({ children }: { children: ReactNode }) => children,
 }));
@@ -75,6 +77,11 @@ it.each(
   const url = new URL(href, "https://test.invalid");
   const collection = collections[url.pathname.slice(7) as keyof typeof collections];
   const field = url.searchParams.get("photo");
+  if (url.pathname === "/admin/news" && field === "banner") {
+    const view = render(await AdminNewsPage({ searchParams: Promise.resolve({ photo: field }) }));
+    expect(view.container.querySelector(url.hash + ' input[type="file"]')).toBeInTheDocument();
+    return;
+  }
   render(
     <SearchParamsContext.Provider value={url.searchParams}>
       <AdminCollectionPage collection={collection} />

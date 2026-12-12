@@ -5,7 +5,7 @@ import { AdmissionsForm } from "@/components/forms/admissions-form";
 import { FormUnavailable } from "@/components/forms/form-unavailable";
 import { hasPublicFormConfiguration } from "@/lib/server/form-configuration";
 import { PageHero } from "@/components/site/page-hero";
-import { getSiteProfile } from "@/lib/data/public";
+import { getSiteProfile, getPageBannerPhoto } from "@/lib/data/public";
 
 export const metadata: Metadata = {
   title: "Admission enquiry",
@@ -14,14 +14,17 @@ export const metadata: Metadata = {
 };
 
 export default async function ApplyPage() {
-  const site = await getSiteProfile();
+  const [site, banner] = await Promise.all([
+    getSiteProfile(),
+    getPageBannerPhoto("/admissions/apply", "/media/nps-hero-gate.png"),
+  ]);
   return (
     <>
       <PageHero
         eyebrow="Admissions"
         title="Ask about admissions"
         description="Tell us about the student and what you want to know. The school can then answer your question."
-        image="/media/nps-hero-gate.png"
+        image={banner}
         crumbs={[{ label: "Admissions", href: "/admissions" }, { label: "Admission enquiry" }]}
       />
       <section className="px-4 py-16 sm:px-6 sm:py-20 lg:px-8">

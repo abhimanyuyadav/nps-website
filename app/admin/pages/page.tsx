@@ -30,7 +30,7 @@ export default async function AdminPagesPage({
     const choices = [
       ...Object.entries(pagePhotoLabels).map(([path, label]) => ({ path, label })),
       ...groups.flat(),
-    ];
+    ].sort((a, b) => a.label.localeCompare(b.label, "en"));
     return <PagePhotoEditor choices={choices} />;
   }
   return (
