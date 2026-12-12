@@ -53,7 +53,14 @@ describe("website editor section map", () => {
   it("finds deep editing destinations using visitor-friendly words", () => {
     const sections = websiteEditorSectionsForRoles(["admin"]);
     const teacherResults = filterWebsiteEditorSections(sections, "teacher");
-    expect(teacherResults).toMatchObject([{ title: "Departments" }]);
+    expect(teacherResults).toMatchObject([
+      { title: "Departments" },
+      { title: "Sitewide", destinations: [{ href: "/admin/pages?section=background-photos" }] },
+    ]);
+    expect(filterWebsiteEditorSections(sections, "teacher profile banner")).toMatchObject([
+      { title: "Sitewide", destinations: [{ href: "/admin/pages?section=background-photos" }] },
+    ]);
+    expect(filterWebsiteEditorSections(websiteEditorSectionsForRoles(["editor"]), "teacher profile banner")).toEqual([]);
     expect(teacherResults[0]?.destinations).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ label: "Manage teacher profiles", href: "/admin/teachers" }),
