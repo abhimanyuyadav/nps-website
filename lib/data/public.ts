@@ -1041,7 +1041,7 @@ export async function getGalleryAlbums(): Promise<GalleryAlbum[]> {
         slug,
         title: text(item.title, "School gallery"),
         description: optionalText(item.description),
-        coverUrl: optionalText(item.coverUrl ?? item.coverImageUrl),
+        coverUrl: withoutBuilding(optionalText(item.coverUrl ?? item.coverImageUrl)),
         itemCount: typeof item.itemCount === "number" ? item.itemCount : undefined,
         featured: item.featured === true,
         seo: normalizeSeo(item.seo),
@@ -1062,19 +1062,19 @@ export async function getGalleryAlbum(slug: string): Promise<GalleryAlbumDetail 
     slug: text(albumRecord.slug, slug),
     title: text(albumRecord.title, "School gallery"),
     description: optionalText(albumRecord.description),
-    coverUrl: optionalText(albumRecord.coverUrl ?? albumRecord.coverImageUrl),
+    coverUrl: withoutBuilding(optionalText(albumRecord.coverUrl ?? albumRecord.coverImageUrl)),
     featured: albumRecord.featured === true,
     seo: normalizeSeo(albumRecord.seo),
   };
   const items = asRecords(result.items).flatMap((item, index): GalleryItem[] => {
-    const url = optionalText(item.url);
+    const url = withoutBuilding(optionalText(item.url));
     if (!url) return [];
     return [
       {
         id: identifier(item._id ?? item.id, `${slug}-${index + 1}`),
         mediaType: item.mediaType === "video" ? "video" : "image",
         url,
-        thumbnailUrl: optionalText(item.thumbnailUrl),
+        thumbnailUrl: withoutBuilding(optionalText(item.thumbnailUrl)),
         alt: text(item.alt, album.title),
         caption: optionalText(item.caption),
         credit: optionalText(item.credit),
