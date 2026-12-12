@@ -321,3 +321,11 @@ export const registerEvent = action({
     return result;
   },
 });
+export const saveAuthorPhoto = action({
+  args:{profileId:v.string(),photo:v.string(),signature:v.string(),requestTimestamp:v.number()},
+  returns:v.null(),
+  handler:async(ctx,{profileId,photo,signature,requestTimestamp}):Promise<null>=>{
+    authorize(signature,requestTimestamp,JSON.stringify({requestTimestamp,form:"student-author-photo",profileId,photo}));
+    return ctx.runMutation(internal.studentProfiles.setAuthorPhoto,{profileId,photo});
+  }
+});

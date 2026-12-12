@@ -44,6 +44,7 @@ export const studentArticleSummaryValidator = v.object({
 });
 
 const publicArticleSummaryFields = {
+  readMinutes: v.optional(v.number()),
   slug: v.string(),
   title: v.string(),
   excerpt: v.string(),
@@ -61,6 +62,7 @@ const publicArticleSummaryFields = {
 export const publicArticleSummaryValidator = v.object(publicArticleSummaryFields);
 export const publicArticleValidator = v.object({
   ...publicArticleSummaryFields,
+  authorPhoto: v.optional(v.string()),
   body: v.string(),
 });
 

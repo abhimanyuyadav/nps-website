@@ -113,6 +113,7 @@ export async function toPublicArticleSummary(ctx: ArticleReadContext, article: D
   }
   return {
     slug: article.slug,
+    readMinutes: Math.max(1,Math.ceil(article.body.trim().split(/\s+/).length/200)),
     title: article.title,
     excerpt: article.excerpt,
     category: article.category,

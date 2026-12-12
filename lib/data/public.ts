@@ -159,6 +159,7 @@ export type PublicPost = {
 
 /** A student-written article that has completed staff review. */
 export type PublicStudentArticle = {
+  readMinutes?: number;
   id: string;
   slug: string;
   title: string;
@@ -174,7 +175,7 @@ export type PublicStudentArticle = {
   seo?: PublicSeo;
 };
 
-export type PublicStudentArticleDetail = PublicStudentArticle & { body: string };
+export type PublicStudentArticleDetail = PublicStudentArticle & { body: string; authorPhoto?: string };
 
 export type PublicFaq = {
   id: string;
@@ -569,6 +570,7 @@ function normalizeStudentArticle(item: UnknownRecord, index: number): PublicStud
   return {
     id: slug,
     slug,
+    readMinutes: typeof item.readMinutes==="number"?item.readMinutes:undefined,
     title: text(item.title, "Student article"),
     excerpt: text(item.excerpt ?? item.summary, "Open this article to read the student contribution."),
     category: text(item.category, "Student writing"),
@@ -863,7 +865,7 @@ export async function getStudentArticle(slug: string): Promise<PublicStudentArti
   )) as UnknownRecord | null;
   if (!result) return null;
   const body = optionalText(result.body);
-  return body ? { ...normalizeStudentArticle(result, 0), body } : null;
+  return body ? { ...normalizeStudentArticle(result, 0), body, authorPhoto: optionalText(result.authorPhoto) } : null;
 }
 
 export async function getNotices(limit = 50): Promise<PublicPost[]> {

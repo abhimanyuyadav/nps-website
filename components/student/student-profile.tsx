@@ -5,6 +5,7 @@ import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { authClient } from "@/lib/auth/student-client";
+import { AuthorPhoto } from "./student-author-photo";
 import { studentProfileApi } from "./convex-api";
 import { useStudentSession } from "./student-session-gate";
 import { StudentWorkspaceShell } from "./student-workspace-shell";
@@ -96,6 +97,7 @@ export function StudentProfile({ student: studentOverride }: { student?: Student
       title="My profile"
       description="Choose the name you want to use on your profile and articles."
     >
+      <AuthorPhoto />
       <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
         <form
           onSubmit={(event) => void saveProfile(event)}

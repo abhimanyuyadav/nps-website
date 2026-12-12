@@ -1,5 +1,5 @@
 import { ConvexError, v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
 import { singleLineText } from "./lib/input";
 import { enforceRateLimit } from "./lib/rateLimit";
 import { currentStudentProfile, ensureStudentProfile } from "./lib/studentAuth";
@@ -41,5 +41,28 @@ export const updateDisplayName = mutation({
     }
 
     return { id: profile._id, name, email: profile.email };
+  },
+});
+export const myAuthorPhoto = query({
+  args: {},
+  returns: v.union(v.string(), v.null()),
+  handler: async (ctx) => {
+    const p = await currentStudentProfile(ctx);
+    return p?.status === "active" ? (p.publicAuthorPhoto ?? null) : null;
+  },
+});
+export const setAuthorPhoto = internalMutation({
+  args: { profileId: v.string(), photo: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { profileId, photo }) => {
+    const p = await ensureStudentProfile(ctx);
+    if ((p._id !== profileId && p.authUserId !== profileId) || p.status !== "active" || photo.length > 60000)
+      throw new ConvexError("Photo update unavailable.");
+    await enforceRateLimit(ctx, { key: p._id, scope: "student:author-photo", limit: 12, windowMs: 3600000 });
+    await ctx.db.patch("studentProfiles", p._id, {
+      publicAuthorPhoto: photo || undefined,
+      updatedAt: Date.now(),
+    });
+    return null;
   },
 });

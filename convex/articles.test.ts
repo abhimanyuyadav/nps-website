@@ -96,6 +96,26 @@ describe("student article publishing", () => {
     process.env.CLERK_JWT_ISSUER_DOMAIN = "https://convex.test";
   });
 
+  it("allows only the author to set and remove their public byline photo",{timeout:15000},async()=>{
+    const t=setup();
+    const {client:author}=await studentIdentity(t,"photo@example.com","Photo Author");
+    const {client:other}=await studentIdentity(t,"other-photo@example.com","Other");
+    const draft=await author.mutation(api.articles.saveDraft,{article:draftInput});
+    const profile=await author.query(api.studentProfiles.getCurrent,{});
+    const data={profileId:profile!.id,photo:"c2FtcGxl"};
+    await expect(other.mutation(internal.studentProfiles.setAuthorPhoto,data)).rejects.toThrow();
+    await author.mutation(internal.studentProfiles.setAuthorPhoto,data);
+    expect(await author.query(api.studentProfiles.myAuthorPhoto,{})).toBe(data.photo);
+    expect(await other.query(api.studentProfiles.myAuthorPhoto,{})).toBeNull();
+    const admin=await staffIdentity(t,"admin");
+    await author.mutation(api.articles.submitForReview,{articleId:draft._id});
+    await admin.mutation(api.articleAdmin.approve,{id:draft._id,expectedUpdatedAt:await reviewVersion(t,draft._id)});
+    const row=await t.run(ctx=>ctx.db.get("articles",draft._id));
+    const getPublic=()=>t.query(api.articles.getPublished,{slug:row!.slug!});
+    expect((await getPublic())?.authorPhoto).toBe(data.photo);
+    await author.mutation(internal.studentProfiles.setAuthorPhoto,{...data,photo:""});
+    expect((await getPublic())?.authorPhoto).toBeUndefined();
+  });
   it(
     "keeps drafts private, enforces ownership, and allows only an admin to publish",
     { timeout: 15_000 },

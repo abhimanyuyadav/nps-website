@@ -204,6 +204,7 @@ export default defineSchema({
    * sessions never enter the application schema.
    */
   studentProfiles: defineTable({
+    publicAuthorPhoto: v.optional(v.string()),
     authUserId: v.string(),
     email: v.string(),
     name: v.string(),

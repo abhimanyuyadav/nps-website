@@ -295,6 +295,7 @@ export const getPublished = query({
       .withIndex("by_slug", (q) => q.eq("slug", args.slug.trim().toLowerCase()))
       .first();
     if (!article || article.status !== "published" || article.publishedAt === undefined) return null;
-    return { ...(await toPublicArticleSummary(ctx, article)), body: article.body };
+    const author = await ctx.db.get("studentProfiles", article.authorId);
+    return { ...(await toPublicArticleSummary(ctx, article)), body: article.body, authorPhoto: author?.status === "active" ? author.publicAuthorPhoto : undefined };
   },
 });
