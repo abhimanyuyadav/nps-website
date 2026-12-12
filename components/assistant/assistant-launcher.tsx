@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Bot, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
@@ -35,6 +35,31 @@ function FloatingAssistantLauncher() {
   const [hasOpened, setHasOpened] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
+  // Keep the floating button clear of the slideshow, shortcuts and narrow notice rows.
+  useEffect(() => {
+    const button = launcherRef.current;
+    const shortcuts = document.querySelector(".home-shortcuts");
+    if (!shortcuts || !button) return;
+    const notices = document.querySelector(".home-latest a:last-child");
+    const narrow = window.matchMedia("(max-width: 760px)");
+    function position() {
+      if (!button || !shortcuts) return;
+      const boundary = narrow.matches && notices ? notices : shortcuts;
+      const coversLinks = boundary.getBoundingClientRect().bottom + 10 > button.getBoundingClientRect().top;
+      button.style.visibility = coversLinks && !open ? "hidden" : "";
+    }
+    position();
+    const observer = new ResizeObserver(position);
+    observer.observe(document.body);
+    window.addEventListener("scroll", position, { passive: true });
+    window.addEventListener("resize", position);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", position);
+      window.removeEventListener("resize", position);
+    };
+  }, [open]);
+
   const close = useCallback(() => setOpen(false), []);
   useModalFocus({
     open,

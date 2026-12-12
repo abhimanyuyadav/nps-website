@@ -286,6 +286,7 @@ export default defineSchema({
     admissionsOpen: v.boolean(),
     assistantEnabled: v.boolean(),
     maintenanceMode: v.boolean(),
+    classicHomepage: v.optional(v.boolean()),
     updatedBy: v.id("users"),
     updatedAt: v.number(),
   })

@@ -1,4 +1,5 @@
 "use client";
+import { HomepageLayout } from "./homepage-layout";
 import { NoticeBarEditor } from "./notice-bar-editor";
 import { useRecordPages } from "./use-record-access";
 
@@ -653,7 +654,7 @@ const collections: Record<
     title: "Home page sections",
     eyebrow: "Home page",
     description:
-      "Edit the text and photos in each homepage section. Publish a section to show it to visitors.",
+      "Edit and publish homepage text and photos. The quick links layout uses the school name as its title. The original layout uses the slideshow heading and opening paragraph.",
     fields: [
       {
         key: "slug",
@@ -684,7 +685,7 @@ const collections: Record<
         key: "secondaryBody",
         label: "Second paragraph",
         type: "textarea",
-        help: "Used by the About section only.",
+        help: "For the slideshow, this is the short introduction in the quick links layout. For About, this is the second paragraph.",
       },
       { key: "imageId", label: "Choose the main photo", type: "media", mediaKind: "image" },
       { key: "imageUrl", label: "Link to the main photo", type: "url" },
@@ -1068,6 +1069,7 @@ function CollectionManager({
 
   return (
     <section>
+      {definition.type === "homeSections" && viewerRoles.includes("admin") && <HomepageLayout />}
       {definition.type === "notices" && !definition.subtype && canPublish && (
         <NoticeBarEditor key={params?.get("section") ?? ""} openInitially={params?.get("section") === "notice-bar"} createNotice={openNew} />
       )}

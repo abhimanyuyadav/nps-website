@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 export type HeroSlide = {
   src: string;
@@ -16,7 +16,16 @@ export type HeroSlide = {
 const INTERVAL_MS = 7000;
 const CROSSFADE_MS = 700;
 
-export function HeroCarousel({ slides, children }: { slides: readonly HeroSlide[]; children: ReactNode }) {
+export function HeroCarousel({
+  slides,
+  children,
+  compact = false,
+}: {
+  slides: readonly HeroSlide[];
+  children: ReactNode;
+  compact?: boolean;
+}) {
+  const touch = useRef<{ x: number; y: number } | null>(null);
   const [index, setIndex] = useState(0);
   const [previousIndex, setPreviousIndex] = useState<number | null>(null);
   const [interactionPaused, setInteractionPaused] = useState(false);
@@ -80,7 +89,20 @@ export function HeroCarousel({ slides, children }: { slides: readonly HeroSlide[
       role="region"
       aria-roledescription="carousel"
       aria-label="School highlights"
+      data-layout={compact ? "quick-links" : "original"}
       onKeyDown={handleKeyDown}
+      onTouchStart={(event) => {
+        const point = event.touches[0];
+        touch.current = event.touches.length === 1 ? { x: point.clientX, y: point.clientY } : null;
+      }}
+      onTouchEnd={(event) => {
+        if (!touch.current) return;
+        const point = event.changedTouches[0];
+        const dx = point.clientX - touch.current.x;
+        const dy = point.clientY - touch.current.y;
+        touch.current = null;
+        if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy)) go(index + (dx > 0 ? -1 : 1));
+      }}
       onMouseEnter={() => setInteractionPaused(true)}
       onMouseLeave={() => setInteractionPaused(false)}
       onFocusCapture={() => setInteractionPaused(true)}
@@ -98,7 +120,7 @@ export function HeroCarousel({ slides, children }: { slides: readonly HeroSlide[
           <div
             key={slide.src}
             aria-hidden={slideIndex !== index}
-            className="absolute inset-0 -z-30 ease-[cubic-bezier(.16,1,.3,1)]"
+            className="slide-photo absolute inset-0 -z-30 ease-[cubic-bezier(.16,1,.3,1)]"
             style={{
               opacity: slideIndex === index ? 1 : 0,
               transition: `opacity ${CROSSFADE_MS}ms cubic-bezier(.16,1,.3,1)`,
@@ -124,15 +146,15 @@ export function HeroCarousel({ slides, children }: { slides: readonly HeroSlide[
 
       {/* Left-weighted scrim: dark enough to keep the headline readable, light
           enough that the photograph itself stays the subject of the section. */}
-      <div className="absolute inset-0 -z-20 bg-[linear-gradient(100deg,rgba(12,12,40,.82)_0%,rgba(18,18,58,.55)_34%,rgba(24,25,70,.16)_66%,rgba(24,25,70,.02)_100%)]" />
+      <div className="slide-shade absolute inset-0 -z-20 bg-[linear-gradient(100deg,rgba(12,12,40,.82)_0%,rgba(18,18,58,.55)_34%,rgba(24,25,70,.16)_66%,rgba(24,25,70,.02)_100%)]" />
       <div className="absolute inset-x-0 bottom-0 -z-10 h-52 bg-gradient-to-t from-[#12123a]/90 via-[#12123a]/35 to-transparent" />
 
-      <div className="mx-auto flex min-h-[600px] max-w-7xl flex-col justify-center px-4 pt-20 pb-40 sm:min-h-[680px] sm:px-6 lg:min-h-[calc(100vh-116px)] lg:px-8">
+      <div className="slide-frame mx-auto flex min-h-[600px] max-w-7xl flex-col justify-center px-4 pt-20 pb-40 sm:min-h-[680px] sm:px-6 lg:min-h-[calc(100vh-116px)] lg:px-8">
         {children}
       </div>
 
       <div className="absolute inset-x-0 bottom-0">
-        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 pb-8 sm:flex-row sm:items-end sm:justify-between sm:px-6 lg:px-8">
+        <div className="slide-tools mx-auto flex max-w-7xl flex-col gap-4 px-4 pb-8 sm:flex-row sm:items-end sm:justify-between sm:px-6 lg:px-8">
           {active && (
             <p
               key={active.caption}
@@ -143,12 +165,16 @@ export function HeroCarousel({ slides, children }: { slides: readonly HeroSlide[
                 {String(index + 1).padStart(2, "0")}
                 <span className="text-slate-400">/{String(count).padStart(2, "0")}</span>
               </span>
-              {active.caption}
+              <span className="slide-caption">
+                {compact && active.src === "/media/nps-hero-gate.png"
+                  ? "Main school entrance"
+                  : active.caption}
+              </span>
             </p>
           )}
 
           {count > 0 && (
-            <div className="flex items-center gap-3">
+            <div className="slide-commands flex items-center gap-3">
               <div className="flex items-center gap-2" role="group" aria-label="Choose a slide">
                 {slides.map((slide, slideIndex) => {
                   const isActive = slideIndex === index;
@@ -189,7 +215,10 @@ export function HeroCarousel({ slides, children }: { slides: readonly HeroSlide[
               <div className="ml-1 flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setAutoPlayPaused((value) => !value)}
+                  onClick={() => {
+                    if (autoPlayPaused) setInteractionPaused(false);
+                    setAutoPlayPaused((value) => !value);
+                  }}
                   aria-label={autoPlayPaused ? "Resume slideshow" : "Pause slideshow"}
                   aria-pressed={autoPlayPaused}
                   className="grid h-10 w-10 place-items-center rounded-full border border-white/20 bg-white/10 text-white backdrop-blur transition hover:bg-white/20"

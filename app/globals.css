@@ -1,6 +1,7 @@
 @import "@fontsource-variable/manrope";
 @import "tailwindcss";
 @import "./student-reader.css";
+@import "./home-quick-links.css";
 
 /* --------------------------------------------------------------------------
    Brand palette. `--color-primary-*` is the school indigo; the built-in `sky`

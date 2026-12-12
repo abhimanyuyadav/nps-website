@@ -28,6 +28,7 @@ export type SiteProfile = {
   admissionsOpen: boolean;
   assistantEnabled: boolean;
   maintenanceMode: boolean;
+  classicHomepage?: boolean;
   seoTitle?: string;
   seoDescription?: string;
   seoImageUrl?: string;
@@ -636,6 +637,7 @@ export async function getSiteProfile(): Promise<SiteProfile> {
     admissionsOpen: settings.admissionsOpen === true,
     assistantEnabled: settings.assistantEnabled === true,
     maintenanceMode: settings.maintenanceMode === true,
+    classicHomepage: settings.classicHomepage === true,
     seoTitle: optionalText(seo?.title),
     seoDescription: optionalText(seo?.description),
     seoImageUrl: optionalText(seo?.imageUrl),

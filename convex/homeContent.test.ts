@@ -24,6 +24,56 @@ async function insertUser(
 }
 
 describe("home page content", () => {
+  it("lets only administrators switch layouts without rewriting settings or losing history", async () => {
+    const t = convexTest(schema, modules);
+    const updatedBy = await insertUser(t, "admin-user", ["admin"]);
+    await insertUser(t, "publisher-user", ["publisher"]);
+    const admin = t.withIdentity({ subject: "admin-user" });
+    const publisher = t.withIdentity({ subject: "publisher-user" });
+    await t.run(async (ctx) => {
+      const now = Date.now();
+      await ctx.db.insert("siteSettings", {
+        singletonKey: "main",
+        schoolName: "Nepal Police School",
+        shortName: "NPS",
+        tagline: "Learning with service",
+        description: "Official school website",
+        contact: {
+          address: "Garuda",
+          city: "Rautahat",
+          country: "Nepal",
+          phone: "+977 0000000000",
+          email: "school@example.test",
+        },
+        social: {},
+        seo: {},
+        academicYear: "2083",
+        timezone: "Asia/Kathmandu",
+        admissionsOpen: false,
+        assistantEnabled: true,
+        maintenanceMode: false,
+        updatedBy,
+        updatedAt: now,
+      });
+    });
+    const change = api.admin.setHomepageLayout;
+    const original = await admin.query(api.admin.getSiteSettings, {});
+    expect(original?.classicHomepage).toBeUndefined();
+    await expect(t.mutation(change, { classic: true })).rejects.toThrow();
+    await expect(publisher.mutation(change, { classic: true })).rejects.toThrow();
+    for (const classic of [true, true, false]) {
+      await admin.mutation(change, { classic });
+      expect((await t.query(api.content.getSiteSettings, {}))?.classicHomepage).toBe(classic);
+      expect(await admin.query(api.admin.getSiteSettings, {})).toEqual({
+        ...original,
+        classicHomepage: classic,
+        updatedAt: expect.any(Number),
+      });
+    }
+    const logs = await t.run((ctx) => ctx.db.query("auditLogs").take(3));
+    expect(logs.filter((log) => log.action === "settings.updated")).toHaveLength(2);
+  });
+
   it("publishes admin-authored section copy to the public query", async () => {
     const t = convexTest(schema, modules);
     await insertUser(t, "publisher-user", ["publisher"]);

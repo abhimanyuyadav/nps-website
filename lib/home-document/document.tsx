@@ -107,6 +107,7 @@ export function renderDocument(
             ) : (
               <div className="min-h-screen min-w-0 bg-white [overflow-wrap:anywhere] text-[#2f3169]">
                 <SiteHeader
+                  compactHome={!!home && !site.classicHomepage}
                   schoolName={site.schoolName}
                   location={site.location}
                   tagline={site.tagline}

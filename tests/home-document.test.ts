@@ -27,6 +27,32 @@ const data: HomeDocumentData = {
 const parse = (html: string) => new DOMParser().parseFromString(html, "text/html");
 
 describe("public homepage document", () => {
+  it("switches between compact and original content without duplicating notices", () => {
+    const home = {
+      ...data.home,
+      sections: {
+        hero: { key: "hero" as const, heading: "Classic heading", secondaryBody: "Short welcome" },
+      },
+      notices: [{ id: "1", slug: "school", title: "Welcome", summary: "Public notice", audiences: [] }],
+    };
+    const quick = parse(renderHomeDocument({ ...data, home }));
+    expect(quick.querySelector("h1")?.textContent).toBe(home.site.schoolName);
+    expect(quick.querySelector(".home-intro")?.textContent).toBe("Short welcome");
+    expect([...quick.querySelectorAll(".home-shortcuts a")].map((a) => a.getAttribute("href"))).toEqual([
+      "/notices",
+      "/forms",
+      "/admissions",
+      "/contact",
+    ]);
+    expect(quick.querySelectorAll('a[href="/notices/school"]')).toHaveLength(1);
+    const original = parse(
+      renderHomeDocument({ ...data, home: { ...home, site: { ...home.site, classicHomepage: true } } }),
+    );
+    expect(original.querySelector("h1")?.textContent).toBe("Classic heading");
+    expect(original.querySelector(".home-shortcuts,.home-latest,[data-home-nav=compact]")).toBeNull();
+    expect(original.querySelector('[data-layout="original"]')).toBeTruthy();
+  });
+
   it("omits an empty bar and links a single headline without animation", () => {
     expect(parse(renderHomeDocument(data)).querySelector(".nps-notice-bar")).toBeNull();
     const noticeBar = [{ slug: "sample", title: "School notice", headline: "सूचना" }];

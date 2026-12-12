@@ -88,7 +88,7 @@ function SchoolEmblems({
 }) {
   return (
     <span
-      className={`flex shrink-0 items-center gap-[3px] sm:gap-[5px] ${
+      className={`school-emblems flex shrink-0 items-center gap-[3px] sm:gap-[5px] ${
         menu ? "h-8" : scrolled ? "h-8 sm:h-9" : "h-8 sm:h-[42px]"
       }`}
     >
@@ -123,20 +123,21 @@ function SchoolEmblems({
   );
 }
 
-function HeaderAddress({ location }: { location: string }) {
+function HeaderAddress({ location, compactHome }: { location: string; compactHome?: boolean }) {
   const garuda = location
     .trim()
     .match(/^(.+),\s*Garuda Municipality-(\d+),\s*Rautahat(?:,\s*Garuda)?(?:,\s*Nepal)?$/i);
   if (!garuda) return location;
   return (
     <>
-      <span className="hidden sm:inline">{garuda[1]}, </span>
+      <span className={compactHome ? "inline" : "hidden sm:inline"}>{garuda[1]}, </span>
       Garuda-{garuda[2]}, Rautahat
     </>
   );
 }
 
 export function SiteHeader({
+  compactHome = false,
   schoolName,
   location,
   tagline,
@@ -147,6 +148,7 @@ export function SiteHeader({
   navigationItems = [],
   utilityNavigationItems = [],
 }: {
+  compactHome?: boolean;
   schoolName: string;
   location: string;
   tagline?: string;
@@ -291,13 +293,14 @@ export function SiteHeader({
         className="pointer-events-none absolute top-0 left-0 h-4 w-px"
       />
       <div
+        data-home-strip={compactHome ? "compact" : undefined}
         className={`relative z-[70] bg-[#12123a] text-[11px] text-slate-300 transition-all duration-500 ${
           scrolled ? "max-h-0 overflow-hidden opacity-0" : "max-h-16 overflow-visible opacity-100"
         }`}
       >
         <div className="mx-auto flex min-h-10 max-w-7xl items-center gap-3 px-4 py-2 sm:px-6 lg:px-8">
           <p className="min-w-0 flex-1 truncate font-medium whitespace-nowrap">
-            {tagline ?? "Official school information"} <span aria-hidden="true">&middot;</span> {location}
+            {tagline ?? "Official school information"}{!compactHome && <> <span aria-hidden="true">&middot;</span> {location}</>}
           </p>
           <div className="hidden shrink-0 items-center gap-3 whitespace-nowrap sm:flex lg:gap-4 2xl:gap-5">
             {telephoneHref && (
@@ -348,6 +351,7 @@ export function SiteHeader({
         }`}
       >
         <nav
+          data-home-nav={compactHome ? "compact" : undefined}
           aria-label="Main navigation"
           className={`mx-auto flex max-w-7xl items-center justify-between gap-1.5 px-4 transition-all duration-500 sm:gap-5 sm:px-6 lg:px-8 ${
             scrolled ? "min-h-[68px] sm:h-[68px]" : "min-h-[86px] sm:h-[86px]"
@@ -363,7 +367,7 @@ export function SiteHeader({
                 title={location}
                 className="mt-0.5 block truncate text-[10px] font-semibold tracking-[.02em] text-sky-200 uppercase sm:text-[11px] sm:tracking-[.12em]"
               >
-                <HeaderAddress location={location} />
+                <HeaderAddress location={location} compactHome={compactHome} />
               </span>
             </span>
           </Link>

@@ -68,6 +68,7 @@ const publicSiteSettingsValidator = v.object({
   admissionsOpen: v.boolean(),
   assistantEnabled: v.boolean(),
   maintenanceMode: v.boolean(),
+  classicHomepage: v.optional(v.boolean()),
   updatedAt: v.number(),
 });
 
@@ -793,6 +794,7 @@ export const getSiteSettings = query({
       admissionsOpen: settings.admissionsOpen,
       assistantEnabled: settings.assistantEnabled,
       maintenanceMode: settings.maintenanceMode,
+      classicHomepage: settings.classicHomepage,
       updatedAt: settings.updatedAt,
     };
   },

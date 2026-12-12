@@ -5,14 +5,34 @@ import type { HomeSection, SiteProfile } from "@/lib/data/public";
 import { schoolSearchName, schoolSearchShortName } from "@/lib/content/school-search";
 
 export function HomeHero({
+  compact = false,
   slides,
   hero,
   site,
 }: {
+  compact?: boolean;
   slides: HeroSlide[];
   hero?: HomeSection;
   site: Pick<SiteProfile, "schoolName" | "description" | "location">;
 }) {
+  if (compact) {
+    return (
+      <HeroCarousel slides={slides} compact>
+        <div className="home-hero-copy">
+          <p className="home-kicker">Rautahat, Nepal</p>
+          <h1>{site.schoolName}</h1>
+          <p className="home-intro">
+            {hero?.secondaryBody || "Day and residential education from Nursery to Grade 12."}
+          </p>
+          {hero?.ctaLabel && hero.ctaHref && (
+            <Link href={hero.ctaHref} prefetch={false} className="home-explore">
+              {hero.ctaLabel} <ArrowRight size={21} aria-hidden="true" />
+            </Link>
+          )}
+        </div>
+      </HeroCarousel>
+    );
+  }
   return (
     <HeroCarousel slides={slides}>
       <div className="home-hero-copy max-w-3xl">

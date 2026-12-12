@@ -471,6 +471,7 @@ const jobDocumentValidator = v.object({
 });
 
 const siteSettingsDocumentValidator = siteSettingsInputValidator.extend({
+  classicHomepage: v.optional(v.boolean()),
   _id: v.id("siteSettings"),
   _creationTime: v.number(),
   singletonKey: v.literal("main"),
@@ -2326,6 +2327,33 @@ export const getSiteSettings = query({
       .query("siteSettings")
       .withIndex("by_singleton_key", (q) => q.eq("singletonKey", "main"))
       .unique();
+  },
+});
+
+// Keep the layout independent from general settings saves and editorial content.
+export const setHomepageLayout = mutation({
+  args: { classic: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, { classic }) => {
+    const actor = await requireRole(ctx, ["admin"]);
+    const settings = await ctx.db
+      .query("siteSettings")
+      .withIndex("by_singleton_key", (q) => q.eq("singletonKey", "main"))
+      .unique();
+    if (!settings) throw new Error("Save school settings before selecting a homepage layout.");
+    if ((settings.classicHomepage ?? false) === classic) return null;
+    await ctx.db.patch("siteSettings", settings._id, {
+      classicHomepage: classic,
+      updatedAt: Date.now(),
+      updatedBy: actor._id,
+    });
+    await writeAudit(ctx, actor, {
+      action: "settings.updated",
+      entityType: "siteSettings",
+      entityId: settings._id,
+      summary: classic ? "Restored the original homepage layout." : "Switched to the quick links homepage layout.",
+    });
+    return null;
   },
 });
 
