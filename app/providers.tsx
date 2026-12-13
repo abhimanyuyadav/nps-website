@@ -14,10 +14,11 @@ const convexClient = convexUrl ? new ConvexReactClient(convexUrl) : null;
 /** Staff-only providers. Keeping Clerk below the public route tree prevents
  * anonymous visitors from paying for the admin authentication runtime and its
  * cross-origin handshake. */
-export function StaffProviders({ children }: { children: ReactNode }) {
+export function StaffProviders({ children, nonce }: { children: ReactNode; nonce?: string }) {
   if (clerkPublishableKey && convexClient) {
     return (
       <ClerkProvider
+        nonce={nonce}
         publishableKey={clerkPublishableKey}
         signInUrl="/sign-in"
         signInFallbackRedirectUrl="/admin"
@@ -32,6 +33,7 @@ export function StaffProviders({ children }: { children: ReactNode }) {
   if (clerkPublishableKey) {
     return (
       <ClerkProvider
+        nonce={nonce}
         publishableKey={clerkPublishableKey}
         signInUrl="/sign-in"
         signInFallbackRedirectUrl="/admin"

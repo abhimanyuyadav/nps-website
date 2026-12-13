@@ -161,6 +161,34 @@ describe("Staff & Permissions", () => {
     expect(reopened?.invitationHash).toBeUndefined();
     expect(reopened?.userId).toBeUndefined();
   });
+  it("distinguishes staff directory results from opening an individual account", async () => {
+    const f = await fixture();
+    await f.first.mutation(api.recordAccess.read, f.directory);
+    const views = () => f.t.run(async (ctx) =>
+      (await ctx.db.query("auditLogs").collect()).filter((entry) => entry.action === "record.viewed"),
+    );
+    const rows = await views();
+    expect(rows).toHaveLength(4);
+    for (const id of [f.firstId, f.secondId, f.userId, f.id]) {
+      expect(rows).toContainEqual(expect.objectContaining({
+        actorId: f.firstId,
+        entityId: id,
+        entityType: id === f.id ? "employees" : "users",
+        summary: "Included in the staff directory.",
+      }));
+    }
+    await f.second.mutation(api.recordAccess.read, {
+      source: "admin:getStaffRecord",
+      params: { id: f.firstId },
+    });
+    const details = (await views()).filter((entry) => entry.actorId === f.secondId);
+    expect(details).toHaveLength(1);
+    expect(details[0]).toMatchObject({
+      entityId: f.firstId,
+      entityType: "users",
+      summary: "Opened record details.",
+    });
+  });
   it("both independent administrator sessions can open the existing audited list and new directory", async () => {
     const f = await fixture();
     for (const admin of [f.first, f.second]) {

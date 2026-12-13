@@ -64,17 +64,26 @@ export const read = mutation({
   handler: async (ctx, { source, params }) => {
     const actor = await requireUser(ctx);
     const result = await fetchRecords(ctx, source, params);
-    const rows: Row[] = source === "staffPermissions:directory"
-      ? result.rows.map((row: {id:string}) => ({_id:row.id}))
+    const directory = source === "staffPermissions:directory";
+    const rows: Row[] = directory
+      ? result.rows.map((row: { id: string; userId: string | null }) => ({
+          _id: row.id,
+          userId: row.userId,
+        }))
       : result?.page ?? (result ? [result.conversation ?? result] : []);
     const collection = collections[sourceName(source)];
     const entityType = collection === "jobs" ? collection : params.type ?? collection;
     for (const row of rows) {
       await writeAudit(ctx, actor, {
         action: "record.viewed",
-        entityType,
+        // Directory rows represent either linked accounts or unclaimed invitations.
+        entityType: directory && row.userId ? "users" : entityType,
         entityId: row._id,
-        summary: result?.page ? "Displayed in a staff record list." : "Opened record details.",
+        summary: directory
+          ? "Included in the staff directory."
+          : result?.page
+            ? "Displayed in a staff record list."
+            : "Opened record details.",
         metadata: { actorName: actor.name },
       });
     }
