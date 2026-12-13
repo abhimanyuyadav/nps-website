@@ -6,6 +6,7 @@ import { components, internal } from "./_generated/api";
 import type { DataModel } from "./_generated/dataModel";
 import betterAuthSchema from "./betterAuth/schema";
 import { normalizedEmail, plainText } from "./lib/input";
+import { accountMail } from "./lib/securityMail";
 import { betterAuthConfig } from "./auth.config";
 
 const authFunctions: AuthFunctions = internal.auth;
@@ -133,6 +134,17 @@ export const createAuthOptions = (
   schemaGeneration?: AuthSchemaGenerationOverrides,
 ) => {
   const siteUrl = schemaGeneration?.siteUrl ?? studentSiteOrigin();
+  // Roll out only after actual inbox delivery is confirmed. Clerk is independent.
+  const enabled = process.env.STUDENT_EMAIL_READY === "true";
+  async function send(kind: "student_verify" | "student_reset", email: string, token: string) {
+    if (!enabled || !("runAction" in ctx)) throw new Error("Student email is unavailable.");
+    try {
+      await accountMail(ctx, kind, email, token);
+    } catch {
+      // Do not leak student addresses, tokens or provider responses through the auth API.
+      console.error("Student account email delivery failed.");
+    }
+  }
   const trustedOrigins = schemaGeneration ? [siteUrl] : studentTrustedOrigins(siteUrl);
   return {
     appName: "Nepal Police School Student Publishing",
@@ -142,11 +154,28 @@ export const createAuthOptions = (
     database: authComponent.adapter(ctx),
     emailAndPassword: {
       enabled: true,
-      requireEmailVerification: false,
+      requireEmailVerification: enabled,
+      revokeSessionsOnPasswordReset: true,
+      resetPasswordTokenExpiresIn: 900,
+      ...(enabled
+        ? {
+            sendResetPassword: ({ user, token }: { user: { email: string }; token: string }) =>
+              send("student_reset", user.email, token),
+          }
+        : {}),
       minPasswordLength: 10,
       maxPasswordLength: 128,
       autoSignIn: false,
     },
+    emailVerification: enabled
+      ? {
+          expiresIn: 900,
+          sendOnSignUp: true,
+          sendOnSignIn: true,
+          autoSignInAfterVerification: false,
+          sendVerificationEmail: ({ user, token }) => send("student_verify", user.email, token),
+        }
+      : undefined,
     rateLimit: {
       enabled: true,
       storage: "database",
@@ -155,6 +184,9 @@ export const createAuthOptions = (
       customRules: {
         "/sign-in/email": { window: 60, max: 5 },
         "/sign-up/email": { window: 60, max: 3 },
+        "/request-password-reset": { window: 300, max: 3 },
+        "/reset-password": { window: 300, max: 5 },
+        "/send-verification-email": { window: 300, max: 3 },
       },
     },
     hooks: {

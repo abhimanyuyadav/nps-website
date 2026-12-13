@@ -15,6 +15,15 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 def message(job, site):
     data = job["data"]
     kind = job["type"]
+    if kind == "security_test":
+        return "NPS security alert test", "Enter this code in Admin > Settings > Security alerts within 15 minutes to confirm delivery.\n\n" + data["token"] + "\n\nDo not share this code."
+    if kind == "security_change":
+        return "NPS staff access changed", "A staff invitation, assignment or account changed. Review Activity history in your school admin panel.\n\n" + site + "/admin/audit"
+    if kind in ("student_reset", "student_verify"):
+        reset = kind == "student_reset"
+        title = "Reset your student password" if reset else "Verify your student email"
+        path = "/student/account#" + ("reset" if reset else "verify") + "="
+        return title, title + " using this link within 15 minutes.\n\n" + site + path + quote(data["token"], safe="") + "\n\nIf you did not request this email, ignore it. Do not share this link."
     staff_pages = {"school_form_alert": "/admin/forms", "contact_staff_alert": "/admin/contacts",
                    "admission_staff_alert": "/admin/admissions"}
     if kind in staff_pages:

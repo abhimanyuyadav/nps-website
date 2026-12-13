@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 
 const mocks = vi.hoisted(() => ({
+  photos: vi.fn(),
+  reviewPhoto: vi.fn(),
   approve: vi.fn(),
   reject: vi.fn(),
   archive: vi.fn(),
@@ -11,12 +13,14 @@ const mocks = vi.hoisted(() => ({
   useQuery: vi.fn(),
 }));
 
+vi.mock("@/convex/_generated/api",()=>({api:{studentProfiles:{pendingPhotos:"pending",reviewPhoto:"review"}}}));
 vi.mock("convex/server", () => ({ makeFunctionReference: (name: string) => name }));
 vi.mock("@/components/admin/use-record-access", () => ({ useRecordPages: mocks.usePaginatedQuery, useRecordDetail: mocks.useQuery }));
 vi.mock("convex/react", () => ({
   usePaginatedQuery: mocks.usePaginatedQuery,
-  useQuery: mocks.useQuery,
+  useQuery: mocks.photos,
   useMutation: (reference: string) => {
+    if(reference==="review")return mocks.reviewPhoto;
     if (reference === "articleAdmin:remove") return mocks.remove;
     if (reference === "articleAdmin:approve") return mocks.approve;
     if (reference === "articleAdmin:reject") return mocks.reject;
@@ -48,6 +52,7 @@ const detail = {
 describe("student article moderation", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => null }));
+    mocks.photos.mockReset().mockReturnValue([]);
     mocks.approve.mockReset().mockResolvedValue({ ok: true, status: "published", publishedAt: 20 });
     mocks.reject.mockReset().mockResolvedValue({ ok: true, status: "rejected" });
     mocks.archive.mockReset().mockResolvedValue({ ok: true, status: "archived" });
@@ -84,6 +89,13 @@ describe("student article moderation", () => {
     vi.unstubAllGlobals();
   });
 
+  it("approves the displayed photo version separately from article text",async()=>{
+    mocks.photos.mockReturnValue([{id:"test-profile",name:"Test Author",reviewId:"photo-v2",photo:"YWJj"}]);
+    render(<ArticleReviewManager/>);
+    fireEvent.click(screen.getByRole("button",{name:"Approve photo"}));
+    await waitFor(()=>expect(mocks.reviewPhoto).toHaveBeenCalledWith({id:"test-profile",reviewId:"photo-v2",approve:true}));
+    expect(mocks.approve).not.toHaveBeenCalled();
+  });
   it("requires explicit confirmation before deleting a published record", async () => {
     const published = {
       ...detail,

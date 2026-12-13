@@ -1,7 +1,7 @@
 "use client";
 import { scrollToLinkedEditor } from "@/lib/admin/editor-anchor";
 
-import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
+import { useAction, useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { useClerk, useUser } from "@clerk/nextjs";
 import { LoaderCircle, Save, ShieldAlert } from "lucide-react";
 import Link from "next/link";
@@ -122,6 +122,21 @@ function AdminSignInSecurity() {
 
 function SecurityInbox() {
   const saved = useQuery(api.admin.getSecurityInbox, {});
+  const status=useQuery(api.admin.securityMailStatus,{});
+  const send=useAction(api.admin.testSecurityInbox);
+  const confirm=useMutation(api.admin.confirmSecurityInbox);
+  const [code,setCode]=useState("");
+  async function test(check:boolean){
+    setBusy(true);setFeedback(null);
+    try{
+      const ok=check?await confirm({code}):await send({});
+      if(ok)setCode("");
+      setFeedback({kind:ok?"success":"error",text:check
+        ? ok?"Email received. Staff access alerts are on.":"This code is incorrect or expired."
+        : ok?"Check your inbox. Enter the code here within 15 minutes.":"Email was not sent. Check School email settings."});
+    }catch{setFeedback({kind:"error",text:"Check your settings or wait before trying again."});}
+    finally{setBusy(false);}
+  }
   const save = useMutation(api.admin.setSecurityInbox);
   const [draft, setDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -148,7 +163,7 @@ function SecurityInbox() {
       <SettingsSection
         id="alerts"
         title="Security alerts"
-        description="Choose the private school inbox for security alerts. After saving, the site owner connects it in Vercel and checks that a test email arrives."
+        description="Confirm the school inbox to get alerts about staff invitations and access changes. These alerts are separate from hosting alerts."
       >
         <label className="block text-sm font-bold">
           School security email (optional)
@@ -166,8 +181,19 @@ function SecurityInbox() {
         </label>
         <div className="self-end">
           <button className={primaryButtonClass} disabled={draft === null || busy || saved === undefined}>
-            {busy ? "Saving…" : "Save security contact"}
+            Save security contact
           </button>
+        </div>
+        <p className="text-sm sm:col-span-2" aria-live="polite">
+          {status?.verified?"Inbox confirmed. Staff access alerts are on.":"Staff access alerts are off."}
+          {status && !status.connected && <> Connect a sender in <Link className="underline" href="/admin/forms">Forms → School email settings</Link>.</>}
+        </p>
+        <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+          <button type="button" className={primaryButtonClass} disabled={busy||!saved||draft!==null||!status?.connected} onClick={()=>test(false)}>Send test email</button>
+          {status?.awaiting && <>
+            <input aria-label="Email confirmation code" className={inputClass} placeholder="Code from email" autoComplete="off" value={code} maxLength={12} onChange={e=>setCode(e.target.value)}/>
+            <button type="button" className={primaryButtonClass} disabled={busy||draft!==null||code.length!==12} onClick={()=>test(true)}>Confirm inbox</button>
+          </>}
         </div>
         {feedback && <Feedback kind={feedback.kind}>{feedback.text}</Feedback>}
       </SettingsSection>

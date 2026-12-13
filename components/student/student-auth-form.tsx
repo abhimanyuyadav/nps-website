@@ -11,6 +11,7 @@ const fieldClass =
 function safeAuthError(error: unknown, register: boolean) {
   const details = error && typeof error === "object" ? (error as Record<string, unknown>) : {};
   const status = Number(details.status ?? details.statusCode ?? 0);
+  if(details.code==="EMAIL_NOT_VERIFIED") return "Check your email for a verification link before signing in. If it does not arrive, contact the school.";
   if (status === 429) return "Too many attempts. Please wait a few minutes and try again.";
   return register
     ? "We could not create your account. Check the details and try again."
@@ -20,9 +21,11 @@ function safeAuthError(error: unknown, register: boolean) {
 export function StudentAuthForm({
   mode,
   registrationComplete = false,
+  verificationRequired = false,
 }: {
   mode: "login" | "register";
   registrationComplete?: boolean;
+  verificationRequired?: boolean;
 }) {
   const register = mode === "register";
   const router = useRouter();
@@ -134,7 +137,7 @@ export function StudentAuthForm({
               role="status"
               className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-800"
             >
-              Your account is ready. Sign in with the email address and password you registered.
+              {verificationRequired?"Check your inbox for a verification link. If you already registered, sign in or request a password reset.":"Your account is ready. Sign in with the email address and password you registered."}
             </div>
           )}
 
@@ -250,7 +253,8 @@ export function StudentAuthForm({
 
           {!register && (
             <p className="mt-5 text-center text-sm leading-6 text-slate-600">
-              Cannot access your account?{" "}
+              <Link href="/student/account" className="font-bold text-[#2e3192] underline">Forgot your password?</Link>{" "}
+              Need help?{" "}
               <Link href="/contact" className="font-bold text-[#2e3192] underline">
                 Contact the school
               </Link>

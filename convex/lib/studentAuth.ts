@@ -23,7 +23,9 @@ async function hasBetterAuthIdentity(ctx: StudentAuthContext): Promise<boolean> 
 
 export async function currentStudentAuthUser(ctx: StudentAuthContext) {
   if (!(await hasBetterAuthIdentity(ctx))) return undefined;
-  return await authComponent.safeGetAuthUser(ctx);
+  const user = await authComponent.safeGetAuthUser(ctx);
+  if (process.env.STUDENT_EMAIL_READY === "true" && !user?.emailVerified) return undefined;
+  return user;
 }
 
 export async function currentStudentProfile(ctx: StudentAuthContext): Promise<Doc<"studentProfiles"> | null> {
@@ -40,6 +42,8 @@ export async function ensureStudentProfile(ctx: MutationCtx): Promise<Doc<"stude
     throw new ConvexError({ code: "UNAUTHENTICATED", message: "Student sign in is required." });
   }
   const authUser = await authComponent.getAuthUser(ctx);
+  if (process.env.STUDENT_EMAIL_READY === "true" && !authUser.emailVerified)
+    throw new ConvexError("Verify your student email before continuing.");
   const existing = await ctx.db
     .query("studentProfiles")
     .withIndex("by_auth_user_id", (q) => q.eq("authUserId", authUser._id))

@@ -10,6 +10,7 @@ const app = defineApp({
     GEMINI_FALLBACK_MODEL: v.optional(v.string()),
     ASSISTANT_SERVICE_SECRET: v.optional(v.string()),
     SITE_URL: v.string(),
+    STUDENT_EMAIL_READY: v.optional(v.string()),
     STUDENT_AUTH_TRUSTED_ORIGINS: v.optional(v.string()),
     BETTER_AUTH_SECRET: v.string(),
   },

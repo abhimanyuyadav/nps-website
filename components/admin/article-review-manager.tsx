@@ -1,4 +1,6 @@
 "use client";
+import Image from "next/image";
+import { api } from "@/convex/_generated/api";
 import { useRecordPages, useRecordDetail } from "./use-record-access";
 
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
@@ -42,6 +44,7 @@ const statuses: ModeratedStudentArticleStatus[] = ["submitted", "published", "re
 export function ArticleReviewManager({ coverMode = false }: { coverMode?: boolean }) {
   return (
     <AdminFeatureGate requiredRoles={ADMIN_ACCESS_ROLES.adminOnly}>
+      {!coverMode && <PhotoReview />}
       <ArticleReviewData coverMode={coverMode} />
     </AdminFeatureGate>
   );
@@ -680,4 +683,29 @@ function humanize(value: string) {
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Your review could not be saved. Try again.";
+}
+
+function PhotoReview(){
+  const photos=useQuery(api.studentProfiles.pendingPhotos,{});
+  const review=useMutation(api.studentProfiles.reviewPhoto);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  if(!photos) return null;
+  if(!photos.length) return <p className="mb-4 text-sm text-slate-600">No author photos waiting for approval.</p>;
+  return <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-5">
+    <h2 className="font-bold">Author photos waiting for approval</h2>
+    <p className="text-sm text-slate-600">Approve only photos the school has permission to publish. More photos appear as you review these.</p>
+    {error && <p role="alert">{error}</p>}
+    {photos.map(p=><div key={p.reviewId} className="flex flex-wrap items-center gap-3 border-b border-slate-100 py-3">
+      <Image unoptimized width={96} height={96} alt="Submitted author photo" src={"data:image/webp;base64,"+p.photo} className="rounded-xl"/>
+      <strong className="mr-auto">{p.name}</strong>
+      {[true,false].map(approve=><button type="button" key={String(approve)} disabled={busy}
+        className={approve?primaryButtonClass:secondaryButtonClass} onClick={async()=>{
+          setBusy(true);setError("");
+          try{await review({id:p.id,reviewId:p.reviewId,approve});}
+          catch{setError("Could not review this photo. Check for a newer photo and try again.");}
+          finally{setBusy(false);}
+        }}>{approve?"Approve photo":"Decline"}</button>)}
+    </div>)}
+  </section>
 }

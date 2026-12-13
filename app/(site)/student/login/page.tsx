@@ -1,3 +1,5 @@
+import { fetchQuery } from "convex/nextjs";
+import { api } from "@/convex/_generated/api";
 import type { Metadata } from "next";
 import { StudentAuthForm } from "@/components/student/student-auth-form";
 
@@ -12,5 +14,6 @@ export default async function StudentLoginPage({
   searchParams: Promise<{ registered?: string | string[] }>;
 }) {
   const registered = (await searchParams).registered;
-  return <StudentAuthForm mode="login" registrationComplete={registered === "1"} />;
+  const verificationRequired = registered === "1" && await fetchQuery(api.studentProfiles.emailServiceEnabled,{}).catch(()=>true);
+  return <StudentAuthForm mode="login" registrationComplete={registered === "1"} verificationRequired={verificationRequired} />;
 }

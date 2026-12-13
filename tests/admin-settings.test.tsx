@@ -17,6 +17,7 @@ vi.mock("@clerk/nextjs", () => ({
 vi.mock("convex/react", () => ({
   useQuery: (query: FunctionReference<"query">) =>
     getFunctionName(query) === "admin:getSecurityInbox" ? "" : mocks.settings,
+  useAction: () => vi.fn(),
   useMutation: () => mocks.update,
   usePaginatedQuery: () => ({ results: [], status: "Exhausted", loadMore: vi.fn() }),
 }));
@@ -52,6 +53,7 @@ describe("site settings media paths", () => {
     expect(mocks.openProfile).toHaveBeenCalledOnce();
     const inbox = screen.getByLabelText("School security email (optional)");
     expect(inbox).toHaveValue("");
+    expect(screen.getByRole("button",{name:"Send test email"})).toBeDisabled();
     fireEvent.change(inbox, { target: { value: "alerts@example.test" } });
     fireEvent.click(screen.getByRole("button", { name: "Save security contact" }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledWith({ email: "alerts@example.test" }));

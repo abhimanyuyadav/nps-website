@@ -149,7 +149,12 @@ export default defineSchema({
     image: v.string(),
     alt: v.string(),
   }).index("by_article", ["articleId"]),
-  securityAlertContact: defineTable({ email: v.string() }),
+  securityAlertContact: defineTable({
+    email: v.string(),
+    testDigest: v.optional(v.string()),
+    testExpires: v.optional(v.number()),
+    verifiedAt: v.optional(v.number()),
+  }),
   schoolMail: defineTable({
     sender: v.string(),
     staff: v.string(),
@@ -205,6 +210,9 @@ export default defineSchema({
    */
   studentProfiles: defineTable({
     publicAuthorPhoto: v.optional(v.string()),
+    pendingAuthorPhoto: v.optional(v.string()),
+    photoReviewId: v.optional(v.string()),
+    photoReviewStatus: v.optional(v.union(v.literal("pending"),v.literal("rejected"))),
     authUserId: v.string(),
     email: v.string(),
     name: v.string(),
@@ -214,6 +222,7 @@ export default defineSchema({
     createdAt: v.number(),
     updatedAt: v.number(),
   })
+    .index("by_photo_review", ["photoReviewStatus", "status"])
     .index("by_auth_user_id", ["authUserId"])
     .index("by_email", ["email"])
     .index("by_status", ["status"]),

@@ -1,5 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
+import { requireRole } from "./lib/auth";
+import { writeAudit } from "./lib/audit";
 import { singleLineText } from "./lib/input";
 import { enforceRateLimit } from "./lib/rateLimit";
 import { currentStudentProfile, ensureStudentProfile } from "./lib/studentAuth";
@@ -48,7 +50,7 @@ export const myAuthorPhoto = query({
   returns: v.union(v.string(), v.null()),
   handler: async (ctx) => {
     const p = await currentStudentProfile(ctx);
-    return p?.status === "active" ? (p.publicAuthorPhoto ?? null) : null;
+    return p?.status === "active" ? (p.pendingAuthorPhoto ?? p.publicAuthorPhoto ?? null) : null;
   },
 });
 export const setAuthorPhoto = internalMutation({
@@ -60,9 +62,71 @@ export const setAuthorPhoto = internalMutation({
       throw new ConvexError("Photo update unavailable.");
     await enforceRateLimit(ctx, { key: p._id, scope: "student:author-photo", limit: 12, windowMs: 3600000 });
     await ctx.db.patch("studentProfiles", p._id, {
-      publicAuthorPhoto: photo || undefined,
+      // Removal takes effect immediately. Uploads leave the last approved photo intact.
+      ...(!photo ? { publicAuthorPhoto: undefined } : {}),
+      pendingAuthorPhoto: photo || undefined,
+      photoReviewStatus: photo ? "pending" : undefined,
+      photoReviewId: photo ? crypto.randomUUID() : undefined,
       updatedAt: Date.now(),
     });
     return null;
   },
+});
+
+export const myPhotoStatus = query({
+  args: {},
+  handler: async (ctx) => {
+    const p = await currentStudentProfile(ctx);
+    return p?.status === "active" ? (p.photoReviewStatus ?? null) : null;
+  },
+});
+export const pendingPhotos = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireRole(ctx, ["admin"]);
+    const rows = await ctx.db
+      .query("studentProfiles")
+      .withIndex("by_photo_review", (q) => q.eq("photoReviewStatus", "pending").eq("status", "active"))
+      .take(8);
+    return rows.map((p) => ({
+      id: p._id,
+      name: p.name,
+      photo: p.pendingAuthorPhoto!,
+      reviewId: p.photoReviewId!,
+    }));
+  },
+});
+export const reviewPhoto = mutation({
+  args: { id: v.id("studentProfiles"), reviewId: v.string(), approve: v.boolean() },
+  handler: async (ctx, { id, reviewId, approve }) => {
+    const actor = await requireRole(ctx, ["admin"]);
+    const p = await ctx.db.get("studentProfiles", id);
+    if (
+      !p ||
+      p.status !== "active" ||
+      !p.pendingAuthorPhoto ||
+      p.photoReviewStatus !== "pending" ||
+      p.photoReviewId !== reviewId
+    )
+      throw new ConvexError("This photo has changed. Please review the latest photo.");
+    await ctx.db.patch("studentProfiles", id, {
+      publicAuthorPhoto: approve ? p.pendingAuthorPhoto : p.publicAuthorPhoto,
+      pendingAuthorPhoto: undefined,
+      photoReviewId: undefined,
+      photoReviewStatus: approve ? undefined : "rejected",
+      updatedAt: Date.now(),
+    });
+    await writeAudit(ctx, actor, {
+      action: approve ? "photo.approved" : "photo.rejected",
+      entityType: "studentProfiles",
+      entityId: id,
+      summary: approve ? "Approved an author photo." : "Declined an author photo.",
+    });
+  },
+});
+
+export const emailServiceEnabled = query({
+  args: {},
+  returns: v.boolean(),
+  handler: () => process.env.STUDENT_EMAIL_READY === "true",
 });

@@ -28,3 +28,14 @@ class SchoolMail(unittest.TestCase):
         _,body=message({"type":"school_form_alert","data":{"reference":"NPS-F-123","formTitle":"Club","answers":"private answer"}},"https://school.example")
         self.assertIn("/admin/forms",body)
         self.assertNotIn("private answer",body)
+
+    def test_school_account_messages(self):
+        for kind, path in [("student_reset", "reset"), ("student_verify", "verify")]:
+            _, body = message({"type":kind,"data":{"token":"test+123","url":"https://other.invalid"}}, "https://school.example")
+            self.assertIn("https://school.example/student/account#" + path + "=test%2B123", body)
+            self.assertNotIn("other.invalid", body)
+        _, body = message({"type":"security_test","data":{"token":"demo-code"}}, "https://school.example")
+        self.assertIn("demo-code",body)
+        _, body = message({"type":"security_change","data":{"name":"private-name"}}, "https://school.example")
+        self.assertIn("/admin/audit",body)
+        self.assertNotIn("private-name",body)

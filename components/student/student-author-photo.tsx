@@ -13,6 +13,8 @@ export function AuthorPhoto() {
         if (!r.ok) throw Error();
         const data = await r.json();
         setPhoto(data.photo);
+        if (data.status === "pending") setMessage("Your new photo is waiting for school approval.");
+        if (data.status === "rejected") setMessage("The school declined your photo. Please choose another one.");
       })
       .catch(() => {
         if (!c.signal.aborted) setMessage("Your photo could not be loaded.");
@@ -45,7 +47,7 @@ export function AuthorPhoto() {
       }
       const data = await r.json();
       setPhoto(data.photo);
-      setMessage(file ? "Your author photo was saved." : "Your author photo was removed.");
+      setMessage(file ? "Your new photo is waiting for school approval." : "Your author photo was removed.");
     } catch {
       setMessage("Your photo could not be saved. Please try again.");
     } finally {
@@ -56,8 +58,7 @@ export function AuthorPhoto() {
     <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
       <h2 className="text-xl font-extrabold">Author photo</h2>
       <p className="my-2 text-sm text-slate-600">
-        Optional. Your photo appears publicly beside your name on your published articles. You can remove it
-        here at any time.
+        Optional. The school checks your photo before it appears on your published articles. Your previous photo stays public until the new one is approved. You can remove both at any time.
       </p>
       {photo && (
         <Image

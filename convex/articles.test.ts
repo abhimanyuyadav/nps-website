@@ -1,6 +1,6 @@
 import betterAuthTest from "@convex-dev/better-auth/test";
 import { convexTest } from "convex-test";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api, components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
@@ -96,6 +96,17 @@ describe("student article publishing", () => {
     process.env.CLERK_JWT_ISSUER_DOMAIN = "https://convex.test";
   });
 
+  it("requires verification for earlier student sessions when email is activated",async()=>{
+    const t=setup();
+    const {client}=await studentIdentity(t,"previous@example.test","Test Writer");
+    await client.mutation(api.articles.saveDraft,{article:draftInput});
+    vi.stubEnv("STUDENT_EMAIL_READY","true");
+    try{
+      expect(await client.query(api.studentProfiles.getCurrent,{})).toBeNull();
+      await expect(client.mutation(api.articles.saveDraft,{article:draftInput})).rejects.toThrow();
+    }finally{vi.unstubAllEnvs();}
+  });
+
   it("allows only the author to set and remove their public byline photo",{timeout:15000},async()=>{
     const t=setup();
     const {client:author}=await studentIdentity(t,"photo@example.com","Photo Author");
@@ -112,9 +123,24 @@ describe("student article publishing", () => {
     await admin.mutation(api.articleAdmin.approve,{id:draft._id,expectedUpdatedAt:await reviewVersion(t,draft._id)});
     const row=await t.run(ctx=>ctx.db.get("articles",draft._id));
     const getPublic=()=>t.query(api.articles.getPublished,{slug:row!.slug!});
+    expect((await getPublic())?.authorPhoto).toBeUndefined();
+    await expect(other.query(api.studentProfiles.pendingPhotos,{})).rejects.toThrow();
+    const pending=async()=> (await admin.query(api.studentProfiles.pendingPhotos,{}))[0];
+    const first=await pending();
+    const approve={id:first.id,reviewId:first.reviewId,approve:true};
+    await expect(author.mutation(api.studentProfiles.reviewPhoto,approve)).rejects.toThrow();
+    await admin.mutation(api.studentProfiles.reviewPhoto,approve);
     expect((await getPublic())?.authorPhoto).toBe(data.photo);
+    await author.mutation(internal.studentProfiles.setAuthorPhoto,{...data,photo:"bmV3"});
+    expect((await getPublic())?.authorPhoto).toBe(data.photo);
+    await expect(admin.mutation(api.studentProfiles.reviewPhoto,approve)).rejects.toThrow();
+    await admin.mutation(api.studentProfiles.reviewPhoto,{...approve,reviewId:(await pending()).reviewId,approve:false});
+    expect((await getPublic())?.authorPhoto).toBe(data.photo);
+    await author.mutation(internal.studentProfiles.setAuthorPhoto,{...data,photo:"cGVuZGluZw=="});
+    const stale=(await pending()).reviewId;
     await author.mutation(internal.studentProfiles.setAuthorPhoto,{...data,photo:""});
     expect((await getPublic())?.authorPhoto).toBeUndefined();
+    await expect(admin.mutation(api.studentProfiles.reviewPhoto,{...approve,reviewId:stale})).rejects.toThrow();
   });
   it(
     "keeps drafts private, enforces ownership, and allows only an admin to publish",

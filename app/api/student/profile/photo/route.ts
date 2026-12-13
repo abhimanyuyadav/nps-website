@@ -8,7 +8,8 @@ import { signPublicFormPayload } from "@/lib/server/public-forms";
 
 export async function GET() {
   const photo = await fetchStudentAuthQuery(api.studentProfiles.myAuthorPhoto, {});
-  return coverJson({ photo });
+  const status = await fetchStudentAuthQuery(api.studentProfiles.myPhotoStatus, {});
+  return coverJson({ photo, status });
 }
 async function update(request: Request, remove: boolean) {
   if (!sameOrigin(request)) return coverJson({ error: "Invalid request origin." }, 403);
