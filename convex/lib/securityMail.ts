@@ -31,6 +31,14 @@ export function accountMailConfigured(settings: { sender: string; sealedKey?: st
   return Boolean(settings?.sender && hasMailEnvelope(settings.sealedKey) && accountMailTransport());
 }
 
+// Gmail is opt-in for security notifications only. Never enable the form queue
+// or student account emails just because the alert sender is configured.
+export function securityMailConfigured(settings: { sender: string; sealedKey?: string } | null) {
+  return process.env.SECURITY_MAIL_PROVIDER === "gmail"
+    ? !!accountMailTransport()
+    : accountMailConfigured(settings);
+}
+
 // Send directly from an action. Never put account links or codes in the jobs table.
 export async function accountMail(
   ctx: Pick<ActionCtx, "runQuery">,
@@ -40,8 +48,11 @@ export async function accountMail(
   id: string = crypto.randomUUID(),
 ): Promise<void> {
   const transport = accountMailTransport();
-  const settings = await ctx.runQuery(internal.schoolForms.mailConnection, {});
-  if (!settings?.sender || !hasMailEnvelope(settings.sealedKey) || !transport)
+  const gmail = (type === "security_test" || type === "security_change") &&
+    process.env.SECURITY_MAIL_PROVIDER === "gmail";
+  if (!transport) throw new Error("School mail is not connected.");
+  const settings = gmail ? null : await ctx.runQuery(internal.schoolForms.mailConnection, {});
+  if (!gmail && (!settings?.sender || !hasMailEnvelope(settings.sealedKey)))
     throw new Error("School mail is not connected.");
   const { url, secret } = transport;
   const result = await fetch(url, {
@@ -54,7 +65,7 @@ export async function accountMail(
       recipient,
       idempotencyKey: type + ":" + id,
       data: { token },
-      mail: { sender: settings.sender, sealedKey: settings.sealedKey },
+      mail: settings ? { sender: settings.sender, sealedKey: settings.sealedKey } : { provider: "gmail" },
     }),
   });
   if (result.status !== 204) throw new Error("School mail was not accepted.");

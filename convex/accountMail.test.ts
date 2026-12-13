@@ -230,3 +230,46 @@ it("confirms each security inbox separately and sends one distinct alert to each
   expect(await admin.query(api.admin.getSecurityInbox, second)).toBe("");
   expect(await admin.query(api.admin.getSecurityInbox, {})).toBe(firstEmail);
 });
+
+it("uses Gmail for two security contacts without enabling general school email", async () => {
+  const t = await setup();
+  const admin = t.withIdentity({ subject: "admin" });
+  vi.stubEnv("SECURITY_MAIL_PROVIDER", "gmail");
+  await t.run(async ctx => {
+    const settings = await ctx.db.query("schoolMail").unique();
+    await ctx.db.patch("schoolMail", settings!._id, { sealedKey: undefined });
+  });
+  for (const [index, email] of ["a@example.test", "b@example.test"].entries()) {
+    const slot = index ? { secondary: true as const } : {};
+    await admin.mutation(api.admin.setSecurityInbox, { ...slot, email });
+    expect((await admin.query(api.admin.securityMailStatus, slot)).connected).toBe(true);
+    send.mockClear();
+    expect(await admin.action(api.admin.testSecurityInbox, slot)).toBe(true);
+    const test = sent("security_test");
+    expect(test.mail).toEqual({ provider: "gmail" });
+    expect(test.recipient).toBe(email);
+    expect(await admin.mutation(api.admin.confirmSecurityInbox, { ...slot, code: test.data.token })).toBe(true);
+  }
+  vi.useFakeTimers();
+  send.mockClear();
+  await t.run(ctx => writeAudit(ctx, null, {
+    action: "user.updated", entityType: "users", summary: "sample only",
+  }));
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(send).toHaveBeenCalledTimes(2);
+  const messages = send.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
+  expect(messages.map(m => m.recipient).sort()).toEqual(["a@example.test", "b@example.test"]);
+  for (const msg of messages) {
+    expect(msg.type).toBe("security_change");
+    expect(msg.mail).toEqual({ provider: "gmail" });
+  }
+  expect((await admin.query(api.schoolForms.mailSettings, {}))?.hasKey).toBe(false);
+  const { accountMail } = await import("./lib/securityMail");
+  await t.run(async ctx => {
+    await expect(accountMail(ctx, "student_verify", "student@example.test", "sample"))
+      .rejects.toThrow(/not connected/);
+  });
+  expect(send).toHaveBeenCalledTimes(2);
+  vi.stubEnv("NOTIFICATION_WEBHOOK_SECRET", "");
+  expect((await admin.query(api.admin.securityMailStatus, {})).connected).toBe(false);
+});

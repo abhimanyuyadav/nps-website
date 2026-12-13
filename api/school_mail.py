@@ -7,8 +7,10 @@ import os
 import re
 from http.server import BaseHTTPRequestHandler
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote
-from urllib.request import Request, urlopen
+from email.message import EmailMessage
+from email.policy import SMTP
+from urllib.parse import quote, urlencode
+from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 
@@ -52,8 +54,54 @@ def provider_key(sealed):
     return AESGCM(key).decrypt(raw[:12], raw[12:], b"school-mail-v1").decode()
 
 
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def _send_security_gmail(job, dispatch):
+    if job["type"] not in ("security_test", "security_change"):
+        raise ValueError("Gmail is only configured for security alerts")
+    config = json.loads(os.environ["NPS_SECURITY_GMAIL"])
+    sender, recipient = config["sender"], job["recipient"]
+    for address in (sender, recipient):
+        if not isinstance(address, str) or not re.fullmatch(r"[^\s<>,;@\x00-\x1f]+@[^\s<>,;@\x00-\x1f]+\.[^\s<>,;@\x00-\x1f]+", address):
+            raise ValueError("Invalid security inbox")
+    if job["type"] == "security_test" and not re.fullmatch(r"[a-f0-9]{12}", job["data"]["token"]):
+        raise ValueError("Invalid security test")
+    subject, body = message(job, os.environ["NEXT_PUBLIC_SITE_URL"].rstrip("/"))
+    msg = EmailMessage(policy=SMTP)
+    msg["From"] = sender
+    msg["To"] = recipient
+    msg["Subject"] = subject
+    # Retain the same identifier if a delivery times out and is retried.
+    digest = hashlib.sha256(job["idempotencyKey"].encode()).hexdigest()
+    msg["Message-ID"] = "<" + digest + "@" + sender.split("@")[1] + ">"
+    msg.set_content(body)
+    fields = {key: config[key] for key in ("client_id", "client_secret", "refresh_token")}
+    fields["grant_type"] = "refresh_token"
+    refresh = Request("https://oauth2.googleapis.com/token", data=urlencode(fields).encode())
+    with dispatch(refresh, timeout=4) as response:
+        auth = json.load(response)
+    if not auth.get("access_token") or auth.get("token_type", "").lower() != "bearer":
+        raise OSError("Gmail authorization failed")
+    if auth.get("scope") and auth["scope"] != "https://www.googleapis.com/auth/gmail.send":
+        raise ValueError("Unexpected Gmail permissions")
+    raw = base64.urlsafe_b64encode(msg.as_bytes()).decode("ascii")
+    request = Request("https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+                      data=json.dumps({"raw": raw}).encode(),
+                      headers={"Content-Type": "application/json",
+                               "Authorization": "Bearer " + auth["access_token"]})
+    with dispatch(request, timeout=5) as response:
+        if not json.load(response).get("id"):
+            raise OSError("Gmail did not confirm acceptance")
+
+
 def deliver(job, dispatch=urlopen):
     mail = job["mail"]
+    if mail.get("provider") == "gmail":
+        # Never forward a refresh token or bearer token to a redirect target.
+        return _send_security_gmail(job, build_opener(_NoRedirect).open if dispatch is urlopen else dispatch)
     subject, body = message(job, os.environ["NEXT_PUBLIC_SITE_URL"].rstrip("/"))
     recipient = mail["staff"] if job["type"] in {"school_form_alert", "contact_staff_alert", "admission_staff_alert"} else job["recipient"]
     for address in (recipient, mail["sender"]):

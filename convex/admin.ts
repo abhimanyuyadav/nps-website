@@ -1,6 +1,6 @@
 import { ConvexError, v, type Infer } from "convex/values";
 import { paginationResultValidator } from "convex/server";
-import { accountMail, accountMailConfigured, digestCode } from "./lib/securityMail";
+import { accountMail, securityMailConfigured, digestCode } from "./lib/securityMail";
 import { enforceRateLimit } from "./lib/rateLimit";
 import { action, internalAction, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
@@ -2561,7 +2561,7 @@ export const securityMailStatus = query({
     const mail=await ctx.db.query("schoolMail").unique();
     const expiresAt = inbox?.testDigest && inbox.testExpires && inbox.testExpires > Date.now()
       ? inbox.testExpires : null;
-    return { connected: accountMailConfigured(mail), verified: !!inbox?.verifiedAt, awaiting: !!expiresAt, expiresAt };
+    return { connected: securityMailConfigured(mail), verified: !!inbox?.verifiedAt, awaiting: !!expiresAt, expiresAt };
   }
 });
 export const prepareSecurityTest = internalMutation({
@@ -2570,7 +2570,7 @@ export const prepareSecurityTest = internalMutation({
     const actor=await requireRole(ctx,["admin"]);
     const inbox=await securityContact(ctx, secondary);
     const mail=await ctx.db.query("schoolMail").unique();
-    if(!inbox || !accountMailConfigured(mail))throw new ConvexError("Save the school email settings and security inbox first.");
+    if(!inbox || !securityMailConfigured(mail))throw new ConvexError("Save the school email settings and security inbox first.");
     await enforceRateLimit(ctx,{key:"school",scope:"security:test",limit:3,windowMs:3600000});
     await ctx.db.patch("securityAlertContact",inbox._id,{testDigest:digest,testExpires:Date.now()+900000});
     await writeAudit(ctx,actor,{action:"security.test_requested",entityType:"securityAlertContact",summary:"Requested a security email test."});
