@@ -30,7 +30,7 @@ async function setup() {
     await ctx.db.insert("schoolMail", {
       sender: "sender@example.test",
       staff: "staff@example.test",
-      sealedKey: "fixture",
+      sealedKey: "A".repeat(64),
       updatedAt: 1,
     });
     await ctx.db.insert("users", {
@@ -105,4 +105,89 @@ it("requires proof of receipt for the current inbox, then alerts without persona
   expect(
     await t.query(internal.admin.verifiedContact, { id: contact!._id, version: contact!.verifiedAt! }),
   ).toBeNull();
+});
+
+it("invalidates a failed test code without logging the code or address", async () => {
+  const t = await setup();
+  const admin = t.withIdentity({ subject: "admin" });
+  const email = "alert@example.test";
+  await admin.mutation(api.admin.setSecurityInbox, { email });
+  send.mockResolvedValueOnce(new Response(null, { status: 503 }));
+  expect(await admin.action(api.admin.testSecurityInbox, {})).toBe(false);
+  const code = sent("security_test").data.token;
+  expect(await admin.query(api.admin.securityMailStatus, {})).toMatchObject({
+    awaiting: false, verified: false, expiresAt: null,
+  });
+  expect(await admin.mutation(api.admin.confirmSecurityInbox, { code })).toBe(false);
+  const logs = await t.run(ctx => ctx.db.query("auditLogs").collect());
+  expect(logs.some(entry => entry.action === "security.test_failed")).toBe(true);
+  expect(JSON.stringify(logs)).not.toContain(code);
+  expect(JSON.stringify(logs)).not.toContain(email);
+});
+
+it("does not clear a newer code when a previous attempt fails late", async () => {
+  const t = await setup();
+  const admin = t.withIdentity({ subject: "admin" });
+  await admin.mutation(api.admin.setSecurityInbox, { email: "alerts@example.test" });
+  await admin.mutation(internal.admin.prepareSecurityTest, { digest: "older-request" });
+  await admin.action(api.admin.testSecurityInbox, {});
+  await t.mutation(internal.admin.clearFailedSecurityTest, { digest: "older-request" });
+  expect((await admin.query(api.admin.securityMailStatus, {})).awaiting).toBe(true);
+  expect(await admin.mutation(api.admin.confirmSecurityInbox, { code: sent("security_test").data.token })).toBe(true);
+});
+
+it("stops showing pending confirmation at the expiry deadline", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const t = await setup();
+  const admin = t.withIdentity({ subject: "admin" });
+  await admin.mutation(api.admin.setSecurityInbox, { email: "alerts@example.test" });
+  await admin.action(api.admin.testSecurityInbox, {});
+  const status = await admin.query(api.admin.securityMailStatus, {});
+  expect(status.awaiting).toBe(true);
+  vi.setSystemTime(status.expiresAt! + 1);
+  expect((await admin.query(api.admin.securityMailStatus, {})).awaiting).toBe(false);
+  expect(await admin.mutation(api.admin.confirmSecurityInbox, { code: sent("security_test").data.token })).toBe(false);
+});
+
+it("does not start a test without the configured school mail connection", async () => {
+  const t = await setup();
+  const admin = t.withIdentity({ subject: "admin" });
+  await admin.mutation(api.admin.setSecurityInbox, { email: "alerts@example.test" });
+  for (const [key, value] of [
+    ["SCHOOL_MAIL_TRANSPORT", ""],
+    ["NOTIFICATION_WEBHOOK_SECRET", ""],
+    ["SITE_URL", "https://other.example.test"],
+    ["NOTIFICATION_WEBHOOK_ALLOWED_HOSTS", ""],
+  ]) {
+    const previous = process.env[key];
+    vi.stubEnv(key, value);
+    expect((await admin.query(api.admin.securityMailStatus, {})).connected).toBe(false);
+    await expect(admin.action(api.admin.testSecurityInbox, {})).rejects.toThrow("email settings");
+    vi.stubEnv(key, previous);
+  }
+  expect(send).not.toHaveBeenCalled();
+  expect((await admin.query(api.admin.securityMailStatus, {})).connected).toBe(true);
+});
+
+it("keeps the existing key on address edits and audits changes without email or key values", async () => {
+  const t = await setup();
+  const admin = t.withIdentity({ subject: "admin" });
+  const addresses = { sender: "office@example.test", staff: "team@example.test" };
+  const save = api.schoolForms.saveMail;
+  await expect(t.mutation(save, addresses)).rejects.toThrow();
+  for (const sealedKey of ["", "short", "A".repeat(65), "A".repeat(283), "+".repeat(64)]) {
+    await expect(admin.mutation(save, { ...addresses, sealedKey })).rejects.toThrow("email key");
+  }
+  await admin.mutation(save, addresses);
+  await admin.mutation(save, addresses);
+  expect((await t.query(internal.schoolForms.mailConnection, {}))?.sealedKey).toBe("A".repeat(64));
+  const replacement = "B".repeat(64);
+  await admin.mutation(save, { ...addresses, sealedKey: replacement });
+  expect(await admin.query(api.schoolForms.mailSettings, {})).toEqual({ ...addresses, hasKey: true });
+  const logs = await t.run(ctx => ctx.db.query("auditLogs").collect());
+  expect(logs).toHaveLength(2);
+  expect(logs.map(entry => entry.metadata?.keyChanged)).toEqual(["false", "true"]);
+  expect(logs[0].actorId).toBeTruthy();
+  expect(JSON.stringify(logs)).not.toContain(replacement);
+  expect(JSON.stringify(logs)).not.toContain("@example.test");
 });

@@ -8,6 +8,29 @@ export async function digestCode(value: string): Promise<string> {
   return Array.from(new Uint8Array(hash), (v) => v.toString(16).padStart(2, "0")).join("");
 }
 
+// The mail-key route seals 13–183 ASCII bytes with a 12-byte IV and 16-byte tag.
+// This only validates the encoding. The mail service checks authenticity on use.
+export function hasMailEnvelope(value?: string): boolean {
+  return !!value && value.length >= 55 && value.length <= 282 &&
+    value.length % 4 !== 1 && /^[A-Za-z0-9_-]+$/.test(value);
+}
+
+function accountMailTransport() {
+  const secret = process.env.NOTIFICATION_WEBHOOK_SECRET?.trim();
+  if (!isConfiguredSecret(secret) || process.env.SCHOOL_MAIL_TRANSPORT !== "python") return null;
+  try {
+    const url = notificationWebhookUrl(process.env.NOTIFICATION_WEBHOOK_URL ?? "");
+    if (new URL(url).origin !== new URL(process.env.SITE_URL ?? "").origin) return null;
+    return { url, secret };
+  } catch {
+    return null;
+  }
+}
+
+export function accountMailConfigured(settings: { sender: string; sealedKey?: string } | null) {
+  return Boolean(settings?.sender && hasMailEnvelope(settings.sealedKey) && accountMailTransport());
+}
+
 // Send directly from an action. Never put account links or codes in the jobs table.
 export async function accountMail(
   ctx: Pick<ActionCtx, "runQuery">,
@@ -16,17 +39,11 @@ export async function accountMail(
   token: string,
   id: string = crypto.randomUUID(),
 ): Promise<void> {
-  const secret = process.env.NOTIFICATION_WEBHOOK_SECRET?.trim();
-  const url = notificationWebhookUrl(process.env.NOTIFICATION_WEBHOOK_URL ?? "");
+  const transport = accountMailTransport();
   const settings = await ctx.runQuery(internal.schoolForms.mailConnection, {});
-  if (
-    !settings?.sender ||
-    !settings.sealedKey ||
-    !isConfiguredSecret(secret) ||
-    process.env.SCHOOL_MAIL_TRANSPORT !== "python" ||
-    new URL(url).origin !== new URL(process.env.SITE_URL!).origin
-  )
+  if (!settings?.sender || !hasMailEnvelope(settings.sealedKey) || !transport)
     throw new Error("School mail is not connected.");
+  const { url, secret } = transport;
   const result = await fetch(url, {
     method: "POST",
     redirect: "error",

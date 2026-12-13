@@ -125,28 +125,40 @@ function SecurityInbox() {
   const status=useQuery(api.admin.securityMailStatus,{});
   const send=useAction(api.admin.testSecurityInbox);
   const confirm=useMutation(api.admin.confirmSecurityInbox);
-  const [code,setCode]=useState("");
-  async function test(check:boolean){
-    setBusy(true);setFeedback(null);
-    try{
-      const ok=check?await confirm({code}):await send({});
-      if(ok)setCode("");
-      setFeedback({kind:ok?"success":"error",text:check
-        ? ok?"Email received. Staff access alerts are on.":"This code is incorrect or expired."
-        : ok?"Check your inbox. Enter the code here within 15 minutes.":"Email was not sent. Check School email settings."});
-    }catch{setFeedback({kind:"error",text:"Check your settings or wait before trying again."});}
-    finally{setBusy(false);}
-  }
   const save = useMutation(api.admin.setSecurityInbox);
   const [draft, setDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+  const [code,setCode]=useState("");
+  const [expired, setExpired] = useState<number | null>(null);
+  const expiresAt = status?.expiresAt;
+  useEffect(() => {
+    if (!expiresAt) return;
+    const timer = window.setTimeout(() => {
+      setExpired(expiresAt);
+      setCode("");
+      setFeedback({ kind: "error", text: "This code expired. Send a new test email." });
+    }, Math.max(0, expiresAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [expiresAt]);
+  async function test(check:boolean){
+    setBusy(true);setFeedback(null);
+    try{
+      const ok=check?await confirm({code}):await send({});
+      if(ok || !check)setCode("");
+      setFeedback({kind:ok?"success":"error",text:check
+        ? ok?"Security inbox confirmed.":"This code is incorrect or expired."
+        : ok?"Check your inbox. Enter the code here within 15 minutes.":"Delivery could not be confirmed. Check School email settings and request a new code."});
+    }catch{setFeedback({kind:"error",text:"Check your settings or wait before trying again."});}
+    finally{setBusy(false);}
+  }
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (draft === null || busy) return;
     setBusy(true);
     try {
       await save({ email: draft.trim() });
+      setCode("");
       setDraft(null);
       setFeedback({
         kind: "success",
@@ -185,12 +197,14 @@ function SecurityInbox() {
           </button>
         </div>
         <p className="text-sm sm:col-span-2" aria-live="polite">
-          {status?.verified?"Inbox confirmed. Staff access alerts are on.":"Staff access alerts are off."}
-          {status && !status.connected && <> Connect a sender in <Link className="underline" href="/admin/forms">Forms → School email settings</Link>.</>}
+          {!status ? "Checking email settings…" : status.verified && status.connected
+            ? "Inbox confirmed. Staff access alerts are set up."
+            : "Staff access alerts are off."}
+          {status && !status.connected && <> Check <Link className="underline" href="/admin/forms">Forms → School email settings</Link> and the email service connection.</>}
         </p>
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
           <button type="button" className={primaryButtonClass} disabled={busy||!saved||draft!==null||!status?.connected} onClick={()=>test(false)}>Send test email</button>
-          {status?.awaiting && <>
+          {status?.connected && status.awaiting && expiresAt !== expired && draft === null && <>
             <input aria-label="Email confirmation code" className={inputClass} placeholder="Code from email" autoComplete="off" value={code} maxLength={12} onChange={e=>setCode(e.target.value)}/>
             <button type="button" className={primaryButtonClass} disabled={busy||draft!==null||code.length!==12} onClick={()=>test(true)}>Confirm inbox</button>
           </>}

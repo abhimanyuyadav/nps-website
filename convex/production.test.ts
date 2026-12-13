@@ -135,6 +135,7 @@ describe("production authorization boundaries", () => {
     await expect(
       asAdmin.mutation(api.admin.updateUser, {
         userId: adminId,
+        expectedAccess: { status: "active", roles: ["admin"] },
         roles: [],
         status: "active",
       }),
@@ -148,7 +149,7 @@ describe("production authorization boundaries", () => {
     await t.run((ctx) => ctx.db.patch("users", inactive, { status }));
     const staff = t.withIdentity({ subject: "owner" });
 
-    await staff.mutation(api.admin.updateUser, { userId: inactive, roles: [] });
+    await staff.mutation(api.admin.updateUser, { userId: inactive, expectedAccess: { status, roles: ["admin"] }, roles: [] });
     const log = await t.run((ctx) => ctx.db.query("auditLogs").unique());
     expect(log).toMatchObject({
       action: "user.updated",
@@ -156,9 +157,9 @@ describe("production authorization boundaries", () => {
       entityId: inactive,
       metadata: { previousStatus: status, previousRoles: "admin", status, roles: "" },
     });
-    await expect(staff.mutation(api.admin.updateUser, { userId: owner, roles: ["editor"] }))
+    await expect(staff.mutation(api.admin.updateUser, { userId: owner, expectedAccess: { status: "active", roles: ["admin"] }, roles: ["editor"] }))
       .rejects.toThrow("The final active admin cannot be removed");
-    await expect(staff.mutation(api.admin.updateUser, { userId: owner, status: "suspended" }))
+    await expect(staff.mutation(api.admin.updateUser, { userId: owner, expectedAccess: { status: "active", roles: ["admin"] }, status: "suspended" }))
       .rejects.toThrow("The final active admin cannot be removed");
     const remaining = await t.run((ctx) => ctx.db.get("users", owner));
     expect(remaining).toMatchObject({ status: "active", roles: ["admin"] });

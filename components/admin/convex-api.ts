@@ -233,7 +233,14 @@ export const adminApi = {
   ),
   updateUser: makeFunctionReference<
     "mutation",
-    { userId: string; roles?: string[]; status?: string; confirmWebsiteAccess?: boolean },
+    {
+      userId: string;
+      expectedAccess: { roles: string[]; status: string };
+      roles?: string[];
+      status?: string;
+      confirmWebsiteAccess?: boolean;
+      confirmAdminAccess?: boolean;
+    },
     { ok: boolean }
   >("admin:updateUser"),
   listAuditActors: makeFunctionReference<

@@ -81,6 +81,58 @@ async function fixture(role: Role = "teacher") {
   };
 }
 describe("Staff & Permissions", () => {
+  it("requires a separate confirmation to grant or restore Super Admin access", async () => {
+    const f = await fixture();
+    await f.join();
+    const grant = {
+      userId: f.userId,
+      expectedAccess: { status: "active" as const, roles: [] },
+      roles: ["admin" as const],
+      confirmWebsiteAccess: true,
+    };
+    const update = api.admin.updateUser;
+    await expect(f.first.mutation(update, grant)).rejects.toThrow("Super Admin");
+    await expect(f.worker.mutation(update, { ...grant, confirmAdminAccess: true })).rejects.toThrow();
+    await f.first.mutation(update, { ...grant, confirmAdminAccess: true });
+    const admin = { userId: f.userId, expectedAccess: { status: "active" as const, roles: grant.roles } };
+    await f.second.mutation(update, { ...admin, status: "suspended" });
+    const restore = { userId: f.userId, expectedAccess: { status: "suspended" as const, roles: grant.roles },
+      status: "active" as const };
+    await expect(f.first.mutation(update, restore)).rejects.toThrow("Super Admin");
+    await f.first.mutation(update, { ...restore, confirmAdminAccess: true });
+    expect(await f.worker.query(api.users.current, {})).toMatchObject({ status: "active", roles: ["admin"] });
+  });
+
+  it("prevents an old editor from undoing a newer suspension or role change", async () => {
+    const f = await fixture();
+    await f.join();
+    const update = api.admin.updateUser;
+    const original = { userId: f.userId, expectedAccess: { status: "active" as const, roles: [] } };
+    await f.first.mutation(update, { ...original, roles: [] });
+    await f.first.mutation(update, { ...original, roles: ["editor"], confirmWebsiteAccess: true });
+    await expect(f.second.mutation(update, { ...original, roles: [], status: "active" }))
+      .rejects.toThrow("reopen");
+    const editor = { userId: f.userId, expectedAccess: { status: "active" as const, roles: ["editor" as const] } };
+    await f.first.mutation(update, { ...editor, status: "suspended" });
+    await expect(f.second.mutation(update, { ...editor, roles: [], status: "active" }))
+      .rejects.toThrow("reopen");
+    expect(await f.t.run(ctx => ctx.db.get("users", f.userId))).toMatchObject({ roles: ["editor"], status: "suspended" });
+    const logs = (await f.t.run(ctx => ctx.db.query("auditLogs").collect())).filter(row => row.action === "user.updated");
+    expect(logs).toHaveLength(2);
+    expect(JSON.stringify(logs)).not.toContain(f.record.email);
+  });
+
+  it("blocks accidental self-lockout even with two active admins", async () => {
+    const f = await fixture();
+    for (const [actor, userId] of [[f.first, f.firstId], [f.second, f.secondId]] as const) {
+      const original = { userId, expectedAccess: { status: "active" as const, roles: ["admin" as const] } };
+      for (const change of [{ status: "suspended" as const }, { roles: ["editor" as const] }]) {
+        await expect(actor.mutation(api.admin.updateUser, { ...original, ...change })).rejects.toThrow("another administrator");
+      }
+      expect(await actor.query(api.users.current, {})).toMatchObject({ status: "active", roles: ["admin"] });
+    }
+  });
+
   it("requires a current, subject-bound email proof when Clerk omits email claims", async () => {
     const f = await fixture("staff");
     await f.issue();
@@ -118,7 +170,7 @@ describe("Staff & Permissions", () => {
     expect(await f.worker.query(permissions.workspace, {})).toMatchObject({ role: "staff" });
     const archive = { accounts: [f.userId], admins: [f.firstId, f.secondId], invitation: f.id };
     await expect(f.t.mutation(internal.staffPermissions.archiveInactiveRoster, archive)).rejects.toThrow();
-    await f.first.mutation(api.admin.updateUser, { userId: f.userId, status: "suspended" });
+    await f.first.mutation(api.admin.updateUser, { userId: f.userId, expectedAccess: { status: "active", roles: [] }, status: "suspended" });
     await f.t.mutation(internal.staffPermissions.archiveInactiveRoster, archive);
     expect(await employee()).toMatchObject({ userId: f.userId, archivedAt: expect.any(Number) });
     await expect(f.worker.query(permissions.workspace, {})).rejects.toThrow();
@@ -147,7 +199,7 @@ describe("Staff & Permissions", () => {
     expect(await f.worker.query(api.users.current, {})).toMatchObject({ status: "suspended" });
     await expect(f.worker.action(permissions.accept, { code })).rejects.toThrow();
     await expect(f.issue()).rejects.toThrow();
-    await expect(f.first.mutation(api.admin.updateUser, { userId: f.userId, status: "pending" })).rejects.toThrow();
+    await expect(f.first.mutation(api.admin.updateUser, { userId: f.userId, expectedAccess: { status: "suspended", roles: [] }, status: "pending" })).rejects.toThrow();
     for (const admin of [f.first, f.second]) {
       const result = await admin.mutation(api.recordAccess.read, f.directory);
       expect(result.rows.map((r: { id: string }) => r.id).sort()).toEqual([...args.admins].sort());
@@ -218,7 +270,7 @@ describe("Staff & Permissions", () => {
         f.worker.action(permissions.assign, { id: f.id, role: "hod", departmentId: f.other }),
       ).rejects.toThrow();
       await expect(
-        f.worker.mutation(api.admin.updateUser, { userId: f.userId, roles: ["admin"] }),
+        f.worker.mutation(api.admin.updateUser, { userId: f.userId, expectedAccess: { status: "active", roles: [] }, roles: ["admin"] }),
       ).rejects.toThrow();
       if (role === "hod" || role === "coordinator") {
         await f.worker.action(permissions.saveDepartment, { activities: ["Science fair"] });
@@ -235,7 +287,7 @@ describe("Staff & Permissions", () => {
           f.worker.action(permissions.saveDepartment, { description: "New description" }),
         ).rejects.toThrow();
       expect((await f.t.run((ctx) => ctx.db.get("users", f.firstId)))?.phone).toBeUndefined();
-      await f.first.mutation(api.admin.updateUser, { userId: f.userId, status: "suspended" });
+      await f.first.mutation(api.admin.updateUser, { userId: f.userId, expectedAccess: { status: "active", roles: [] }, status: "suspended" });
       await expect(f.worker.query(permissions.workspace, {})).rejects.toThrow();
       await expect(f.worker.action(permissions.savePhone, { phone: "" })).rejects.toThrow();
     },
@@ -244,11 +296,12 @@ describe("Staff & Permissions", () => {
     const f = await fixture("hod");
     await f.join();
     await expect(
-      f.first.mutation(api.admin.updateUser, { userId: f.userId, roles: ["editor"] }),
+      f.first.mutation(api.admin.updateUser, { userId: f.userId, expectedAccess: { status: "active", roles: [] }, roles: ["editor"] }),
     ).rejects.toThrow("Confirm");
     await f.first.mutation(api.admin.updateUser, {
       userId: f.userId,
       roles: ["editor"],
+      expectedAccess: { status: "active", roles: [] },
       confirmWebsiteAccess: true,
     });
     expect((await f.worker.query(api.users.current, {}))?.employeeRole).toBeUndefined();
@@ -262,7 +315,7 @@ describe("Staff & Permissions", () => {
           row.metadata?.operation === "saveDepartment",
       ),
     ).toBe(true);
-    await f.first.mutation(api.admin.updateUser, { userId: f.userId, roles: [] });
+    await f.first.mutation(api.admin.updateUser, { userId: f.userId, expectedAccess: { status: "active", roles: ["editor"] }, roles: [] });
     expect(await f.worker.query(permissions.workspace, {})).toMatchObject({ role: "hod" });
   });
   it.each(["hod", "coordinator", "teacher", "staff"] as const)(
@@ -339,7 +392,7 @@ describe("Staff & Permissions", () => {
     const f = await fixture();
     await expect(f.first.action(permissions.createEmployee, f.record)).rejects.toThrow("already");
     await expect(
-      f.first.mutation(api.admin.updateUser, { userId: f.userId, status: "active", roles: ["editor"] }),
+      f.first.mutation(api.admin.updateUser, { userId: f.userId, expectedAccess: { status: "pending", roles: [] }, status: "active", roles: ["editor"] }),
     ).rejects.toThrow("Verify");
     await expect(f.t.query(permissions.workspace, {})).rejects.toThrow();
     await expect(f.worker.query(permissions.workspace, {})).rejects.toThrow();

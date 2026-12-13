@@ -368,6 +368,7 @@ export function StaffDirectory() {
           )}
           {access && selectedRow.userId && (
             <UserEditor
+              key={selectedRow.userId}
               user={{
                 _id: selectedRow.userId,
                 name: selectedRow.name,

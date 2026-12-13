@@ -301,11 +301,14 @@ function MailSettings() {
             "The email key could not be saved securely. Check the key and make sure you are signed in.",
           );
         sealedKey = (await result.json()).sealedKey;
+        if (!sealedKey) throw new Error("The email key could not be saved securely. Try again.");
       }
       await save({ sender: String(values.get("sender")), staff: String(values.get("staff")), sealedKey });
       const input = form.elements.namedItem("key") as HTMLInputElement;
       input.value = "";
-      setStatus("Email settings saved.");
+      setStatus(sealedKey || data?.hasKey
+        ? "Email settings saved. Check delivery in Settings under Security alerts."
+        : "Addresses saved. Add a Resend key before sending email.");
     } catch (e) {
       setStatus(e instanceof Error && !(e instanceof ConvexError) ? e.message : message(e));
     } finally {

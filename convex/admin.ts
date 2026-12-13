@@ -1,6 +1,6 @@
 import { ConvexError, v, type Infer } from "convex/values";
 import { paginationResultValidator } from "convex/server";
-import { accountMail, digestCode } from "./lib/securityMail";
+import { accountMail, accountMailConfigured, digestCode } from "./lib/securityMail";
 import { enforceRateLimit } from "./lib/rateLimit";
 import { action, internalAction, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
@@ -2067,7 +2067,9 @@ export const listActiveAssignees = query({
 export const updateUser = mutation({
   args: {
     userId: v.id("users"),
+    expectedAccess: v.object({ roles: v.array(roleValidator), status: userStatusValidator }),
     confirmWebsiteAccess: v.optional(v.boolean()),
+    confirmAdminAccess: v.optional(v.boolean()),
     roles: v.optional(v.array(roleValidator)),
     status: v.optional(userStatusValidator),
   },
@@ -2077,6 +2079,11 @@ export const updateUser = mutation({
     const target = await ctx.db.get("users", args.userId);
     if (!target) throw new ConvexError({ code: "NOT_FOUND", message: "User was not found." });
     if (target.archivedAt !== undefined) throw new ConvexError("This account is archived.");
+    const expected = args.expectedAccess;
+    if (expected.status !== target.status || expected.roles.length !== target.roles.length ||
+        target.roles.some(role => !expected.roles.includes(role))) {
+      throw new ConvexError("Someone changed this account. Close the editor and reopen it to review the latest access.");
+    }
     const roles = args.roles ? [...new Set(args.roles)] : target.roles;
     const nextStatus = args.status ?? target.status;
     const employee = await ctx.db.query("employees").withIndex("by_user", q => q.eq("userId", target._id)).unique();
@@ -2095,6 +2102,10 @@ export const updateUser = mutation({
     }
     const wasActiveAdmin = target.status === "active" && target.roles.includes("admin");
     const staysActiveAdmin = nextStatus === "active" && roles.includes("admin");
+    const grantsAdmin = roles.includes("admin") && (!target.roles.includes("admin") || (staysActiveAdmin && !wasActiveAdmin));
+    if (grantsAdmin && !args.confirmAdminAccess) {
+      throw new ConvexError("Confirm full Super Admin access for this staff member.");
+    }
     if (wasActiveAdmin && !staysActiveAdmin) {
       const users = await ctx.db
         .query("users")
@@ -2110,7 +2121,12 @@ export const updateUser = mutation({
       if (activeAdmins.length <= 1) {
         throw new ConvexError({ code: "LAST_ADMIN", message: "The final active admin cannot be removed." });
       }
+      if (target._id === actor._id) {
+        throw new ConvexError("Ask another administrator to remove or suspend your own access.");
+      }
     }
+    if (nextStatus === target.status && roles.length === target.roles.length &&
+        roles.every(role => target.roles.includes(role))) return { ok: true };
     await ctx.db.patch("users", target._id, {
       roles,
       status: nextStatus,
@@ -2120,7 +2136,7 @@ export const updateUser = mutation({
       action: "user.updated",
       entityType: "users",
       entityId: target._id,
-      summary: `Updated access for ${target.email} from ${target.status} (${target.roles.join(", ") || "no roles"}) to ${nextStatus} (${roles.join(", ") || "no roles"}).`,
+      summary: `Updated staff access from ${target.status} (${target.roles.join(", ") || "no roles"}) to ${nextStatus} (${roles.join(", ") || "no roles"}).`,
       metadata: {
         previousRoles: target.roles.join(","),
         previousStatus: target.status,
@@ -2532,7 +2548,9 @@ export const securityMailStatus = query({
     await requireRole(ctx,["admin"]);
     const inbox=await ctx.db.query("securityAlertContact").unique();
     const mail=await ctx.db.query("schoolMail").unique();
-    return {connected:Boolean(mail?.sender && mail.sealedKey),verified:!!inbox?.verifiedAt,awaiting:!!inbox?.testDigest};
+    const expiresAt = inbox?.testDigest && inbox.testExpires && inbox.testExpires > Date.now()
+      ? inbox.testExpires : null;
+    return { connected: accountMailConfigured(mail), verified: !!inbox?.verifiedAt, awaiting: !!expiresAt, expiresAt };
   }
 });
 export const prepareSecurityTest = internalMutation({
@@ -2541,20 +2559,43 @@ export const prepareSecurityTest = internalMutation({
     const actor=await requireRole(ctx,["admin"]);
     const inbox=await ctx.db.query("securityAlertContact").unique();
     const mail=await ctx.db.query("schoolMail").unique();
-    if(!inbox || !mail?.sealedKey)throw new ConvexError("Save the school email settings and security inbox first.");
+    if(!inbox || !accountMailConfigured(mail))throw new ConvexError("Save the school email settings and security inbox first.");
     await enforceRateLimit(ctx,{key:"school",scope:"security:test",limit:3,windowMs:3600000});
     await ctx.db.patch("securityAlertContact",inbox._id,{testDigest:digest,testExpires:Date.now()+900000});
     await writeAudit(ctx,actor,{action:"security.test_requested",entityType:"securityAlertContact",summary:"Requested a security email test."});
     return inbox.email;
   }
 });
+export const clearFailedSecurityTest = internalMutation({
+  args: { digest: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { digest }) => {
+    const inbox = await ctx.db.query("securityAlertContact").unique();
+    // An earlier failure must never cancel a newer test or change a confirmed inbox.
+    if (inbox?.testDigest === digest) {
+      await ctx.db.patch("securityAlertContact", inbox._id, { testDigest: undefined, testExpires: undefined });
+      await writeAudit(ctx, null, {
+        action: "security.test_failed",
+        entityType: "securityAlertContact",
+        summary: "The email service did not confirm the security test. Request a new code.",
+      });
+    }
+    return null;
+  },
+});
 export const testSecurityInbox=action({
   args:{},returns:v.boolean(),
   handler:async(ctx):Promise<boolean>=>{
     const token=crypto.randomUUID().replaceAll("-","").slice(0,12);
-    const recipient:string=await ctx.runMutation(internal.admin.prepareSecurityTest,{digest:await digestCode(token)});
-    try{await accountMail(ctx,"security_test",recipient,token); return true;}
-    catch{return false;}
+    const digest = await digestCode(token);
+    const recipient: string = await ctx.runMutation(internal.admin.prepareSecurityTest, { digest });
+    try {
+      await accountMail(ctx, "security_test", recipient, token);
+      return true;
+    } catch {
+      await ctx.runMutation(internal.admin.clearFailedSecurityTest, { digest });
+      return false;
+    }
   }
 });
 export const confirmSecurityInbox=mutation({

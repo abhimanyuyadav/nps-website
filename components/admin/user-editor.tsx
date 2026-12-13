@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation } from "convex/react";
+import { ConvexError } from "convex/values";
 import { LoaderCircle, Shield, UserCheck, UserX, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
@@ -21,30 +22,40 @@ export function UserEditor({
   onClose: () => void;
   onFeedback: (feedback: { kind: "error" | "success"; text: string }) => void;
 }) {
-  const initialRoles = Array.isArray(user.roles)
-    ? user.roles
-        .map(String)
-        .filter((role): role is (typeof roles)[number] => roles.includes(role as (typeof roles)[number]))
-    : [];
-  const [selectedRoles, setSelectedRoles] = useState<string[]>(initialRoles);
-  const [status, setStatus] = useState(String(user.status ?? "pending"));
+  // Keep the access seen at open time even when the directory refreshes.
+  const [original] = useState(() => ({
+    roles: Array.isArray(user.roles) ? user.roles.map(String) : [],
+    status: String(user.status ?? "pending"),
+  }));
+  const [selectedRoles, setSelectedRoles] = useState<string[]>(original.roles);
+  const [status, setStatus] = useState(original.status);
   const [confirmWebsiteAccess, setConfirmWebsiteAccess] = useState(false);
+  const [confirmAdminAccess, setConfirmAdminAccess] = useState(false);
+  const grantingAdmin = selectedRoles.includes("admin") &&
+    (!original.roles.includes("admin") || (status === "active" && original.status !== "active"));
   const switchingToWebsite =
     Boolean(user.hasEmployeeRecord) &&
-    selectedRoles.length > 0 &&
     !selectedRoles.includes("admin") &&
-    selectedRoles.some((role) => !initialRoles.some((initial) => initial === role));
+    selectedRoles.some((role) => !original.roles.includes(role));
+  const needsConfirmation = (grantingAdmin && !confirmAdminAccess) ||
+    (switchingToWebsite && !confirmWebsiteAccess);
+  function resetConfirmation() {
+    setConfirmWebsiteAccess(false);
+    setConfirmAdminAccess(false);
+  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const update = useMutation(adminApi.updateUser);
   const { dialogRef, onDialogKeyDown } = useModalAccessibility<HTMLFormElement>(true, onClose);
   function toggle(role: string) {
+    resetConfirmation();
     setSelectedRoles((current) =>
       current.includes(role) ? current.filter((item) => item !== role) : [...current, role],
     );
   }
   async function save(event: FormEvent) {
     event.preventDefault();
+    if (busy || needsConfirmation) return;
     if (selectedRoles.length === 0 && status === "active" && !user.hasEmployeeRecord) {
       setError("Active staff must have at least one role.");
       return;
@@ -54,6 +65,8 @@ export function UserEditor({
     try {
       await update({
         userId: user._id,
+        expectedAccess: original,
+        confirmAdminAccess: grantingAdmin && confirmAdminAccess,
         roles: selectedRoles,
         status,
         confirmWebsiteAccess: switchingToWebsite && confirmWebsiteAccess,
@@ -64,7 +77,9 @@ export function UserEditor({
       });
       onClose();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Staff access could not be saved. Try again.");
+      const detail = caught instanceof ConvexError ? caught.data : null;
+      setError(typeof detail === "string" ? detail : typeof detail?.message === "string"
+        ? detail.message : "Staff access could not be saved. Reopen the editor and try again.");
     } finally {
       setBusy(false);
     }
@@ -128,6 +143,17 @@ export function UserEditor({
             ))}
           </div>
         </fieldset>
+        {grantingAdmin && (
+          <label className="mt-4 block rounded-xl bg-amber-50 p-3 text-sm">
+            <input
+              type="checkbox"
+              checked={confirmAdminAccess}
+              onChange={(e) => setConfirmAdminAccess(e.target.checked)}
+              required
+            />{" "}
+            I confirm this staff member should have full Super Admin access, including managing other staff.
+          </label>
+        )}
         {switchingToWebsite && (
           <label className="mt-4 block rounded-xl bg-amber-50 p-3 text-sm">
             <input
@@ -141,7 +167,10 @@ export function UserEditor({
         )}
         <label className="mt-5 block text-sm font-bold">
           Account status
-          <select className={inputClass} value={status} onChange={(event) => setStatus(event.target.value)}>
+          <select className={inputClass} value={status} onChange={(event) => {
+            resetConfirmation();
+            setStatus(event.target.value);
+          }}>
             {statuses.map((value) => (
               <option key={value} value={value}>
                 {capitalize(value)}
@@ -160,7 +189,7 @@ export function UserEditor({
           <button type="button" onClick={onClose} className={`${secondaryButtonClass} w-full sm:w-auto`}>
             Cancel
           </button>
-          <button disabled={busy} className={`${primaryButtonClass} w-full sm:w-auto`}>
+          <button disabled={busy || needsConfirmation} className={`${primaryButtonClass} w-full sm:w-auto`}>
             {busy ? <LoaderCircle className="animate-spin" size={16} /> : <UserCheck size={16} />}
             {busy ? "Saving…" : "Save access"}
           </button>

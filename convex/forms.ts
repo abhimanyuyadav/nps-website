@@ -99,18 +99,17 @@ export const submitContact = internalMutation({
       updatedAt: now,
     });
     await recordCreated(ctx, "workflows:contacts", "new");
-    await Promise.all([
-      enqueueJob(ctx, {
-        type: "contact_receipt",
-        idempotencyKey: `contact-receipt:${id}`,
-        payload: { entityType: "contacts", entityId: id, recipient: email, template: "contact-receipt" },
-      }),
-      enqueueJob(ctx, {
-        type: "contact_staff_alert",
-        idempotencyKey: `contact-alert:${id}`,
-        payload: { entityType: "contacts", entityId: id, template: "contact-staff-alert" },
-      }),
-    ]);
+    // Both jobs update the same counters. Finish the first write before reading them again.
+    await enqueueJob(ctx, {
+      type: "contact_receipt",
+      idempotencyKey: `contact-receipt:${id}`,
+      payload: { entityType: "contacts", entityId: id, recipient: email, template: "contact-receipt" },
+    });
+    await enqueueJob(ctx, {
+      type: "contact_staff_alert",
+      idempotencyKey: `contact-alert:${id}`,
+      payload: { entityType: "contacts", entityId: id, template: "contact-staff-alert" },
+    });
     await writeAudit(ctx, null, {
       action: "contact.submitted",
       entityType: "contacts",
@@ -220,18 +219,17 @@ export const submitAdmission = internalMutation({
       updatedAt: now,
     });
     await recordCreated(ctx, "workflows:admissions", "submitted");
-    await Promise.all([
-      enqueueJob(ctx, {
-        type: "admission_receipt",
-        idempotencyKey: `admission-receipt:${id}`,
-        payload: { entityType: "admissions", entityId: id, recipient: email, template: "admission-receipt" },
-      }),
-      enqueueJob(ctx, {
-        type: "admission_staff_alert",
-        idempotencyKey: `admission-alert:${id}`,
-        payload: { entityType: "admissions", entityId: id, template: "admission-staff-alert" },
-      }),
-    ]);
+    // Both jobs update the same counters. Finish the first write before reading them again.
+    await enqueueJob(ctx, {
+      type: "admission_receipt",
+      idempotencyKey: `admission-receipt:${id}`,
+      payload: { entityType: "admissions", entityId: id, recipient: email, template: "admission-receipt" },
+    });
+    await enqueueJob(ctx, {
+      type: "admission_staff_alert",
+      idempotencyKey: `admission-alert:${id}`,
+      payload: { entityType: "admissions", entityId: id, template: "admission-staff-alert" },
+    });
     await writeAudit(ctx, null, {
       action: "admission.submitted",
       entityType: "admissions",

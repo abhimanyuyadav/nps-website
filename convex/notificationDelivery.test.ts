@@ -102,3 +102,35 @@ it("keeps receiver text out of stored errors", async () => {
   expect(await processAlert()).toMatchObject({ lastError: "RETRYABLE: webhook returned 503." });
   expect(read).not.toHaveBeenCalled();
 });
+
+it.each(["contact", "admission"] as const)("queues both %s notifications once on a fresh database", async (kind) => {
+  vi.useFakeTimers();
+  try {
+    const t = convexTest(schema, modules);
+    vi.stubEnv("SCHOOL_CONTENT_URL", "https://school.example.test");
+    const fields = { fingerprint: "sample-form-browser", idempotencyKey: "sample-submission" };
+    const submit = () => kind === "contact"
+      ? t.mutation(internal.forms.submitContact, {
+          ...fields, name: "Sample sender", email: "sample@example.test",
+          subject: "School hours", message: "When does school start?", consentToContact: true,
+        })
+      : t.mutation(internal.forms.submitAdmission, {
+          ...fields, academicYear: "2083", desiredGrade: "6", consent: true,
+          student: { firstName: "Sample", lastName: "Student", dateOfBirth: Date.UTC(2014, 0, 1) },
+          guardian: { name: "Sample guardian", relationship: "Parent", email: "sample@example.test",
+            phone: "0000000000", address: "Sample address" },
+        });
+    const first = await submit();
+    expect(await submit()).toEqual(first);
+    const jobs = await t.run(ctx => ctx.db.query("jobs").collect());
+    expect(jobs.map(job => job.type).sort()).toEqual([kind + "_receipt", kind + "_staff_alert"]);
+    const counters = await t.run(ctx => ctx.db.query("counters").collect());
+    for (const key of ["jobs:total", "jobs:status:queued"]) {
+      expect(counters.filter(row => row.key === key).map(row => row.value)).toEqual([2]);
+    }
+    expect(send).not.toHaveBeenCalled();
+  } finally {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+  }
+});

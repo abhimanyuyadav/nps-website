@@ -8,6 +8,7 @@ import { normalizedEmail, referenceNumber, shortHash } from "./lib/input";
 import { enqueueJob } from "./lib/jobs";
 import { schoolResponseExpiry } from "./lib/schoolRetention";
 import { writeAudit } from "./lib/audit";
+import { hasMailEnvelope } from "./lib/securityMail";
 
 function invalid(message: string): never {
   throw new ConvexError({ code: "FORM_INVALID", message });
@@ -287,7 +288,7 @@ export const mailSettings = query({
     return {
       sender: settings?.sender ?? "",
       staff: settings?.staff ?? "",
-      hasKey: Boolean(settings?.sealedKey),
+      hasKey: hasMailEnvelope(settings?.sealedKey),
     };
   },
 });
@@ -298,14 +299,26 @@ export const mailConnection = internalQuery({
 export const saveMail = mutation({
   args: { sender: v.string(), staff: v.string(), sealedKey: v.optional(v.string()) },
   handler: async (ctx, args) => {
-    await requireRole(ctx, ["admin"]);
+    const actor = await requireRole(ctx, ["admin"]);
     const sender = normalizedEmail(args.sender),
       staff = normalizedEmail(args.staff);
-    if (args.sealedKey && (args.sealedKey.length > 1600 || !/^[A-Za-z0-9_-]+$/.test(args.sealedKey)))
-      invalid("Invalid sending credential.");
+    if (args.sealedKey !== undefined && !hasMailEnvelope(args.sealedKey))
+      invalid("The email key could not be saved. Enter the key again.");
     const old = await ctx.db.query("schoolMail").unique();
     const values = { sender, staff, sealedKey: args.sealedKey ?? old?.sealedKey, updatedAt: Date.now() };
+    if (old && sender === old.sender && staff === old.staff && values.sealedKey === old.sealedKey) return;
+    const entityId = old ? old._id : await ctx.db.insert("schoolMail", values);
     if (old) await ctx.db.patch("schoolMail", old._id, values);
-    else await ctx.db.insert("schoolMail", values);
+    await writeAudit(ctx, actor, {
+      action: "settings.mail_updated",
+      entityType: "schoolMail",
+      entityId,
+      summary: "Updated school email settings.",
+      metadata: {
+        senderChanged: String(sender !== old?.sender),
+        staffInboxChanged: String(staff !== old?.staff),
+        keyChanged: String(values.sealedKey !== old?.sealedKey),
+      },
+    });
   },
 });
