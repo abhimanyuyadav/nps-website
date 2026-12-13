@@ -84,6 +84,7 @@ export function SettingsManager() {
       <SettingsData />
       <AdminSignInSecurity />
       <SecurityInbox />
+      <SecurityInbox secondary />
     </AdminFeatureGate>
   );
 }
@@ -120,9 +121,10 @@ function AdminSignInSecurity() {
   );
 }
 
-function SecurityInbox() {
-  const saved = useQuery(api.admin.getSecurityInbox, {});
-  const status=useQuery(api.admin.securityMailStatus,{});
+function SecurityInbox({ secondary = false }: { secondary?: boolean }) {
+  const selector = secondary ? { secondary: true as const } : {};
+  const saved = useQuery(api.admin.getSecurityInbox, selector);
+  const status=useQuery(api.admin.securityMailStatus,selector);
   const send=useAction(api.admin.testSecurityInbox);
   const confirm=useMutation(api.admin.confirmSecurityInbox);
   const save = useMutation(api.admin.setSecurityInbox);
@@ -144,7 +146,7 @@ function SecurityInbox() {
   async function test(check:boolean){
     setBusy(true);setFeedback(null);
     try{
-      const ok=check?await confirm({code}):await send({});
+      const ok=check?await confirm({...selector,code}):await send(selector);
       if(ok || !check)setCode("");
       setFeedback({kind:ok?"success":"error",text:check
         ? ok?"Security inbox confirmed.":"This code is incorrect or expired."
@@ -157,7 +159,7 @@ function SecurityInbox() {
     if (draft === null || busy) return;
     setBusy(true);
     try {
-      await save({ email: draft.trim() });
+      await save({ ...selector, email: draft.trim() });
       setCode("");
       setDraft(null);
       setFeedback({
@@ -173,12 +175,14 @@ function SecurityInbox() {
   return (
     <form onSubmit={submit} className="mt-6">
       <SettingsSection
-        id="alerts"
-        title="Security alerts"
-        description="Confirm the school inbox to get alerts about staff invitations and access changes. These alerts are separate from hosting alerts."
+        id={secondary ? "second-alerts" : "alerts"}
+        title={secondary ? "Second security inbox" : "Security alerts"}
+        description={secondary
+          ? "Optional. Confirm a different address here to receive the same staff access alerts."
+          : "Confirm the school inbox to get alerts about staff invitations and access changes. These alerts are separate from hosting alerts."}
       >
         <label className="block text-sm font-bold">
-          School security email (optional)
+          {secondary ? "Second security email (optional)" : "School security email (optional)"}
           <input
             className={inputClass}
             type="email"
@@ -193,20 +197,20 @@ function SecurityInbox() {
         </label>
         <div className="self-end">
           <button className={primaryButtonClass} disabled={draft === null || busy || saved === undefined}>
-            Save security contact
+            {secondary ? "Save second contact" : "Save security contact"}
           </button>
         </div>
         <p className="text-sm sm:col-span-2" aria-live="polite">
           {!status ? "Checking email settings…" : status.verified && status.connected
             ? "Inbox confirmed. Staff access alerts are set up."
-            : "Staff access alerts are off."}
+            : secondary ? "Alerts to the second inbox are off." : "Staff access alerts are off."}
           {status && !status.connected && <> Check <Link className="underline" href="/admin/forms">Forms → School email settings</Link> and the email service connection.</>}
         </p>
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-          <button type="button" className={primaryButtonClass} disabled={busy||!saved||draft!==null||!status?.connected} onClick={()=>test(false)}>Send test email</button>
+          <button type="button" className={primaryButtonClass} disabled={busy||!saved||draft!==null||!status?.connected} onClick={()=>test(false)}>{secondary ? "Test second inbox" : "Send test email"}</button>
           {status?.connected && status.awaiting && expiresAt !== expired && draft === null && <>
-            <input aria-label="Email confirmation code" className={inputClass} placeholder="Code from email" autoComplete="off" value={code} maxLength={12} onChange={e=>setCode(e.target.value)}/>
-            <button type="button" className={primaryButtonClass} disabled={busy||draft!==null||code.length!==12} onClick={()=>test(true)}>Confirm inbox</button>
+            <input aria-label={secondary ? "Second inbox confirmation code" : "Email confirmation code"} className={inputClass} placeholder="Code from email" autoComplete="off" value={code} maxLength={12} onChange={e=>setCode(e.target.value)}/>
+            <button type="button" className={primaryButtonClass} disabled={busy||draft!==null||code.length!==12} onClick={()=>test(true)}>{secondary ? "Confirm second inbox" : "Confirm inbox"}</button>
           </>}
         </div>
         {feedback && <Feedback kind={feedback.kind}>{feedback.text}</Feedback>}

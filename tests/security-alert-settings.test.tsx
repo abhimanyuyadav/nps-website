@@ -1,9 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { getFunctionName } from "convex/server";
 import { SettingsManager } from "@/components/admin/settings-manager";
 
 const status = vi.hoisted(() => vi.fn());
+const save = vi.hoisted(() => vi.fn());
 vi.mock("@/components/admin/admin-gate", () => ({
   AdminFeatureGate: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -13,11 +14,11 @@ vi.mock("@clerk/nextjs", () => ({
 }));
 vi.mock("convex/react", () => ({
   useAction: () => vi.fn(),
-  useMutation: () => vi.fn(),
-  useQuery: (query: Parameters<typeof getFunctionName>[0]) => {
+  useMutation: () => save,
+  useQuery: (query: Parameters<typeof getFunctionName>[0], args?: { secondary?: true }) => {
     switch (getFunctionName(query)) {
-      case "admin:getSecurityInbox": return "alerts@example.test";
-      case "admin:securityMailStatus": return status();
+      case "admin:getSecurityInbox": return args?.secondary ? "" : "alerts@example.test";
+      case "admin:securityMailStatus": return args?.secondary ? { connected: true, verified: false } : status();
       default: return undefined;
     }
   },
@@ -27,6 +28,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   status.mockReset();
+  save.mockReset();
 });
 
 it("does not report that alerts are on when a verified inbox has no sender connection", () => {
@@ -45,4 +47,15 @@ it("removes the verification field at expiry without waiting for a database chan
   expect(screen.queryByLabelText("Email confirmation code")).toBeNull();
   expect(screen.getByText(/This code expired/)).toBeVisible();
   expect(screen.getByRole("button", { name: "Send test email" })).toBeEnabled();
+});
+
+it("saves the second address independently without replacing the primary inbox", async () => {
+  status.mockReturnValue({ verified: true, connected: true, awaiting: false, expiresAt: null });
+  render(<SettingsManager />);
+  expect(screen.getByRole("button", { name: "Test second inbox" })).toBeDisabled();
+  fireEvent.change(screen.getByLabelText(/Second security email/), { target: { value: "second@example.test" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save second contact" }));
+  expect(await screen.findByText("Security contact saved.")).toBeVisible();
+  expect(save).toHaveBeenCalledWith({ secondary: true, email: "second@example.test" });
+  expect(screen.getByLabelText(/School security email/)).toHaveValue("alerts@example.test");
 });

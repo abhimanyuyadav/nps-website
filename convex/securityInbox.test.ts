@@ -22,6 +22,10 @@ it("keeps the security inbox private and lets an admin set and clear it", async 
   const admin = t.withIdentity({ subject: "admin" });
   for (const visitor of [t, t.withIdentity({ subject: "editor" })]) {
     await expect(visitor.query(api.admin.getSecurityInbox, {})).rejects.toThrow();
+    await expect(visitor.query(api.admin.getSecurityInbox, { secondary: true })).rejects.toThrow();
+    await expect(visitor.mutation(api.admin.setSecurityInbox, {
+      secondary: true, email: "private@example.test",
+    })).rejects.toThrow();
     await expect(
       visitor.mutation(api.admin.setSecurityInbox, { email: "alerts@example.test" }),
     ).rejects.toThrow();

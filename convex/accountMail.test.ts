@@ -191,3 +191,42 @@ it("keeps the existing key on address edits and audits changes without email or 
   expect(JSON.stringify(logs)).not.toContain(replacement);
   expect(JSON.stringify(logs)).not.toContain("@example.test");
 });
+
+it("confirms each security inbox separately and sends one distinct alert to each verified recipient", async () => {
+  const t = await setup();
+  const admin = t.withIdentity({ subject: "admin" });
+  const second = { secondary: true } as const;
+  const firstEmail = "first@example.test";
+  const otherEmail = "second@example.test";
+  await admin.mutation(api.admin.setSecurityInbox, { email: firstEmail });
+  await expect(admin.mutation(api.admin.setSecurityInbox, { ...second, email: firstEmail.toUpperCase() }))
+    .rejects.toThrow(/already used/);
+  await admin.mutation(api.admin.setSecurityInbox, { ...second, email: otherEmail });
+  await admin.action(api.admin.testSecurityInbox, {});
+  await admin.action(api.admin.testSecurityInbox, second);
+  const messages = () => send.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
+  const first = messages().find(m => m.recipient === firstEmail).data.token;
+  const other = messages().find(m => m.recipient === otherEmail).data.token;
+  expect(await admin.mutation(api.admin.confirmSecurityInbox, { ...second, code: first })).toBe(false);
+  expect(await admin.mutation(api.admin.confirmSecurityInbox, { code: first })).toBe(true);
+  vi.useFakeTimers();
+  async function change() {
+    send.mockClear();
+    await t.run(ctx => writeAudit(ctx, null, {
+      action: "user.updated", entityType: "users", summary: "sample staff change",
+    }));
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    return messages().filter(m => m.type === "security_change");
+  }
+  expect((await change()).map(m => m.recipient)).toEqual([firstEmail]);
+  expect(await admin.mutation(api.admin.confirmSecurityInbox, { ...second, code: other })).toBe(true);
+  const both = await change();
+  expect(both.map(m => m.recipient).sort()).toEqual([firstEmail, otherEmail]);
+  expect(new Set(both.map(m => m.idempotencyKey)).size).toBe(2);
+  await admin.mutation(api.admin.setSecurityInbox, { ...second, email: "new@example.test" });
+  expect((await admin.query(api.admin.securityMailStatus, second)).verified).toBe(false);
+  expect((await change()).map(m => m.recipient)).toEqual([firstEmail]);
+  await admin.mutation(api.admin.setSecurityInbox, { ...second, email: "" });
+  expect(await admin.query(api.admin.getSecurityInbox, second)).toBe("");
+  expect(await admin.query(api.admin.getSecurityInbox, {})).toBe(firstEmail);
+});

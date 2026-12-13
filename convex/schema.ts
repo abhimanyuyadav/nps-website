@@ -150,11 +150,13 @@ export default defineSchema({
     alt: v.string(),
   }).index("by_article", ["articleId"]),
   securityAlertContact: defineTable({
+    // Existing contacts remain primary without a data migration.
+    secondary: v.optional(v.literal(true)),
     email: v.string(),
     testDigest: v.optional(v.string()),
     testExpires: v.optional(v.number()),
     verifiedAt: v.optional(v.number()),
-  }),
+  }).index("by_secondary", ["secondary"]),
   schoolMail: defineTable({
     sender: v.string(),
     staff: v.string(),

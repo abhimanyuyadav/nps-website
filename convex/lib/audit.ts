@@ -30,13 +30,15 @@ export async function writeAudit(
       "employee.invitation_revoked",
     ].includes(entry.action)
   ) {
-    const inbox = await ctx.db.query("securityAlertContact").unique();
-    if (inbox?.verifiedAt)
+    const contacts = await ctx.db.query("securityAlertContact").take(2);
+    for (const inbox of contacts) {
+      if (!inbox.verifiedAt) continue;
       await ctx.scheduler.runAfter(0, internal.admin.sendAccessAlert, {
         id: inbox._id,
         version: inbox.verifiedAt,
         eventId,
         attempt: 0,
       });
+    }
   }
 }

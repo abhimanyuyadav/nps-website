@@ -2307,26 +2307,37 @@ export const retryJob = mutation({
   },
 });
 
+const inboxSelector = { secondary: v.optional(v.literal(true)) };
+
+function securityContact(ctx: QueryCtx, secondary?: true) {
+  return ctx.db.query("securityAlertContact")
+    .withIndex("by_secondary", q => q.eq("secondary", secondary))
+    .unique();
+}
+
 export const getSecurityInbox = query({
-  args: {},
+  args: inboxSelector,
   returns: v.string(),
-  handler: async (ctx) => {
+  handler: async (ctx, { secondary }) => {
     await requireRole(ctx, ["admin"]);
-    return (await ctx.db.query("securityAlertContact").unique())?.email ?? "";
+    return (await securityContact(ctx, secondary))?.email ?? "";
   },
 });
 
 export const setSecurityInbox = mutation({
-  args: { email: v.string() },
+  args: { ...inboxSelector, email: v.string() },
   returns: v.null(),
-  handler: async (ctx, { email }) => {
+  handler: async (ctx, { email, secondary }) => {
     const actor = await requireRole(ctx, ["admin"]);
     const address = email.trim() ? normalizedEmail(email) : "";
-    const previous = await ctx.db.query("securityAlertContact").unique();
+    const previous = await securityContact(ctx, secondary);
     if (address === (previous?.email ?? "")) return null;
+    if (address && (await securityContact(ctx, secondary ? undefined : true))?.email === address) {
+      throw new ConvexError("This address is already used for security alerts.");
+    }
     if (previous && !address) await ctx.db.delete("securityAlertContact", previous._id);
-    else if (previous) await ctx.db.replace("securityAlertContact", previous._id, { email: address });
-    else await ctx.db.insert("securityAlertContact", { email: address });
+    else if (previous) await ctx.db.replace("securityAlertContact", previous._id, { email: address, secondary });
+    else await ctx.db.insert("securityAlertContact", { email: address, secondary });
     await writeAudit(ctx, actor, {
       action: "settings.updated",
       entityType: "securityAlertContact",
@@ -2543,10 +2554,10 @@ export const removeNavigation = mutation({
 });
 
 export const securityMailStatus = query({
-  args:{},
-  handler:async(ctx)=>{
+  args:inboxSelector,
+  handler:async(ctx,{secondary})=>{
     await requireRole(ctx,["admin"]);
-    const inbox=await ctx.db.query("securityAlertContact").unique();
+    const inbox=await securityContact(ctx, secondary);
     const mail=await ctx.db.query("schoolMail").unique();
     const expiresAt = inbox?.testDigest && inbox.testExpires && inbox.testExpires > Date.now()
       ? inbox.testExpires : null;
@@ -2554,10 +2565,10 @@ export const securityMailStatus = query({
   }
 });
 export const prepareSecurityTest = internalMutation({
-  args:{digest:v.string()},
-  handler:async(ctx,{digest})=>{
+  args:{...inboxSelector,digest:v.string()},
+  handler:async(ctx,{digest,secondary})=>{
     const actor=await requireRole(ctx,["admin"]);
-    const inbox=await ctx.db.query("securityAlertContact").unique();
+    const inbox=await securityContact(ctx, secondary);
     const mail=await ctx.db.query("schoolMail").unique();
     if(!inbox || !accountMailConfigured(mail))throw new ConvexError("Save the school email settings and security inbox first.");
     await enforceRateLimit(ctx,{key:"school",scope:"security:test",limit:3,windowMs:3600000});
@@ -2567,10 +2578,10 @@ export const prepareSecurityTest = internalMutation({
   }
 });
 export const clearFailedSecurityTest = internalMutation({
-  args: { digest: v.string() },
+  args: { ...inboxSelector, digest: v.string() },
   returns: v.null(),
-  handler: async (ctx, { digest }) => {
-    const inbox = await ctx.db.query("securityAlertContact").unique();
+  handler: async (ctx, { digest, secondary }) => {
+    const inbox = await securityContact(ctx, secondary);
     // An earlier failure must never cancel a newer test or change a confirmed inbox.
     if (inbox?.testDigest === digest) {
       await ctx.db.patch("securityAlertContact", inbox._id, { testDigest: undefined, testExpires: undefined });
@@ -2584,26 +2595,26 @@ export const clearFailedSecurityTest = internalMutation({
   },
 });
 export const testSecurityInbox=action({
-  args:{},returns:v.boolean(),
-  handler:async(ctx):Promise<boolean>=>{
+  args:inboxSelector,returns:v.boolean(),
+  handler:async(ctx,{secondary}):Promise<boolean>=>{
     const token=crypto.randomUUID().replaceAll("-","").slice(0,12);
     const digest = await digestCode(token);
-    const recipient: string = await ctx.runMutation(internal.admin.prepareSecurityTest, { digest });
+    const recipient: string = await ctx.runMutation(internal.admin.prepareSecurityTest, { digest, secondary });
     try {
       await accountMail(ctx, "security_test", recipient, token);
       return true;
     } catch {
-      await ctx.runMutation(internal.admin.clearFailedSecurityTest, { digest });
+      await ctx.runMutation(internal.admin.clearFailedSecurityTest, { digest, secondary });
       return false;
     }
   }
 });
 export const confirmSecurityInbox=mutation({
-  args:{code:v.string()},returns:v.boolean(),
-  handler:async(ctx,{code})=>{
+  args:{...inboxSelector,code:v.string()},returns:v.boolean(),
+  handler:async(ctx,{code,secondary})=>{
     const actor=await requireRole(ctx,["admin"]);
     await enforceRateLimit(ctx,{key:actor._id,scope:"security:confirm",limit:8,windowMs:900000});
-    const inbox=await ctx.db.query("securityAlertContact").unique();
+    const inbox=await securityContact(ctx, secondary);
     if(!inbox?.testDigest || !inbox.testExpires || inbox.testExpires<=Date.now() || code.length>30 || await digestCode(code.trim().toLowerCase())!==inbox.testDigest)return false;
     await ctx.db.patch("securityAlertContact",inbox._id,{verifiedAt:Date.now(),testDigest:undefined,testExpires:undefined});
     await writeAudit(ctx,actor,{action:"security.inbox_verified",entityType:"securityAlertContact",summary:"Confirmed a security test email reached the school inbox."});
@@ -2631,7 +2642,7 @@ export const sendAccessAlert=internalAction({
     const recipient=await ctx.runQuery(internal.admin.verifiedContact,{id,version});
     if(!recipient)return;
     let sent=false;
-    try{await accountMail(ctx,"security_change",recipient,"",eventId);sent=true;}
+    try{await accountMail(ctx,"security_change",recipient,"",eventId + ":" + id);sent=true;}
     catch{
       if(attempt<2){
         await ctx.scheduler.runAfter((attempt+1)*60000,internal.admin.sendAccessAlert,{...args,attempt:attempt+1});
