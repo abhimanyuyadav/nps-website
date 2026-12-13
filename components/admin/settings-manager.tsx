@@ -144,14 +144,23 @@ function SecurityInbox({ secondary = false }: { secondary?: boolean }) {
     return () => window.clearTimeout(timer);
   }, [expiresAt]);
   async function test(check:boolean){
+    if (busy || draft !== null) return;
+    if (check && !/^[a-f0-9]{12}$/.test(code)) {
+      setFeedback({ kind: "error", text: "Enter all 12 characters from the latest email for this inbox. Use 0–9 and A–F." });
+      return;
+    }
     setBusy(true);setFeedback(null);
     try{
       const ok=check?await confirm({...selector,code}):await send(selector);
       if(ok || !check)setCode("");
       setFeedback({kind:ok?"success":"error",text:check
-        ? ok?"Security inbox confirmed.":"This code is incorrect or expired."
-        : ok?"Check your inbox. Enter the code here within 15 minutes.":"Delivery could not be confirmed. Check School email settings and request a new code."});
-    }catch{setFeedback({kind:"error",text:"Check your settings or wait before trying again."});}
+        ? ok?"Security inbox confirmed.":"This code is incorrect or expired. Use the latest email for this address."
+        : ok?"Check the latest email for this address. Enter the 12 characters here within 15 minutes.":"Delivery could not be confirmed. Check School email settings and request a new code."});
+    }catch{
+      setFeedback({kind:"error", text:check
+        ? "Confirmation was not saved. Check your connection and try again later."
+        : "No new code was confirmed. Check your connection. The school can request three tests per hour."});
+    }
     finally{setBusy(false);}
   }
   async function submit(event: FormEvent) {
@@ -209,8 +218,18 @@ function SecurityInbox({ secondary = false }: { secondary?: boolean }) {
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
           <button type="button" className={primaryButtonClass} disabled={busy||!saved||draft!==null||!status?.connected} onClick={()=>test(false)}>{secondary ? "Test second inbox" : "Send test email"}</button>
           {status?.connected && status.awaiting && expiresAt !== expired && draft === null && <>
-            <input aria-label={secondary ? "Second inbox confirmation code" : "Email confirmation code"} className={inputClass} placeholder="Code from email" autoComplete="off" value={code} maxLength={12} onChange={e=>setCode(e.target.value)}/>
-            <button type="button" className={primaryButtonClass} disabled={busy||draft!==null||code.length!==12} onClick={()=>test(true)}>{secondary ? "Confirm second inbox" : "Confirm inbox"}</button>
+            <input aria-label={secondary ? "Second inbox confirmation code" : "Email confirmation code"} className={inputClass} placeholder="Code from email" autoComplete="off" value={code} disabled={busy} autoCapitalize="none" spellCheck={false}
+              onChange={e => {
+                setCode(e.target.value.replace(/\s/g, "").toLowerCase());
+                setFeedback(null);
+              }}
+              onKeyDown={e => {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  void test(true);
+                }
+              }}/>
+            <button type="button" className={primaryButtonClass} disabled={busy||draft!==null} onClick={()=>test(true)}>{secondary ? "Confirm second inbox" : "Confirm inbox"}</button>
           </>}
         </div>
         {feedback && <Feedback kind={feedback.kind}>{feedback.text}</Feedback>}
