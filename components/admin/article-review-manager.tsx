@@ -51,6 +51,7 @@ export function ArticleReviewManager({ coverMode = false }: { coverMode?: boolea
 }
 
 function ArticleReviewData({ coverMode }: { coverMode: boolean }) {
+  const [revisions, setRevisions] = useState(false);
   const [filter, setFilter] = useState<ModeratedStudentArticleStatus>(coverMode ? "published" : "submitted");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -61,7 +62,7 @@ function ArticleReviewData({ coverMode }: { coverMode: boolean }) {
     loadMore,
   } = useRecordPages(
     articleAdminApi.listArticles,
-    { status: filter },
+    { status: filter, ...(filter === "submitted" ? { revisionsOnly: revisions } : {}) },
     {
       initialNumItems: 40,
     },
@@ -84,6 +85,20 @@ function ArticleReviewData({ coverMode }: { coverMode: boolean }) {
 
   return (
     <section>
+      {!coverMode && (
+        <div className="mb-4 flex flex-wrap gap-2">
+          <button type="button" className={!revisions ? primaryButtonClass : secondaryButtonClass}
+            aria-pressed={!revisions} onClick={() => { setFilter("submitted"); setRevisions(false); setQuery(""); }}>
+            Article review
+          </button>
+          <button type="button" className={revisions ? primaryButtonClass : secondaryButtonClass}
+            aria-pressed={revisions} onClick={() => { setFilter("submitted"); setRevisions(true); setQuery(""); }}>
+            Student edits
+          </button>
+          <Link className={secondaryButtonClass} href="/admin/articles?photo=cover">Edit published covers</Link>
+        </div>
+      )}
+      {revisions && <p className="mb-3 text-sm text-slate-600">Review changes to published articles. You can replace the cover before approving. Readers keep seeing the current version until approval.</p>}
       {coverMode && (
         <p className="mb-3 text-sm text-slate-600">Choose the article whose cover you want to edit.</p>
       )}
@@ -108,7 +123,7 @@ function ArticleReviewData({ coverMode }: { coverMode: boolean }) {
             placeholder="Title, student, email, or category"
           />
         </label>
-        <fieldset>
+        {!revisions && <fieldset>
           <legend className="text-xs font-bold text-slate-600">Article status</legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {statuses.map((status) => (
@@ -130,7 +145,7 @@ function ArticleReviewData({ coverMode }: { coverMode: boolean }) {
               </button>
             ))}
           </div>
-        </fieldset>
+        </fieldset>}
       </div>
 
       {filtered.length === 0 ? (
@@ -139,14 +154,14 @@ function ArticleReviewData({ coverMode }: { coverMode: boolean }) {
             query
               ? "No matching student articles"
               : filter === "submitted"
-                ? "No articles waiting for review"
+                ? revisions ? "No student edits waiting for review" : "No articles waiting for review"
                 : "No articles found"
           }
           description={
             query
               ? "Try a different title, student, email, or category."
               : filter === "submitted"
-                ? "New student submissions will appear here for an administrator to review."
+                ? revisions ? "Changes students send for approval will appear here." : "New student submissions will appear here for an administrator to review."
                 : "No articles have this status."
           }
         />
@@ -228,6 +243,7 @@ function ArticleReviewData({ coverMode }: { coverMode: boolean }) {
           coverMode={coverMode}
           article={selectedArticle}
           onPublished={() => {
+            setRevisions(false);
             setFilter("published");
             setQuery("");
           }}
@@ -412,6 +428,7 @@ function ArticleReviewDialog({
             </h2>
             <p className="mt-2 text-sm text-slate-500">
               By {article.author.name} · {article.category}
+              {article.revisionOf && " · Edits to an existing article"}
             </p>
           </div>
           <button
@@ -477,6 +494,12 @@ function ArticleReviewDialog({
                   }
                 />
               </div>
+              {article.revisionOf && article.slug && (
+                <a className="text-sm font-bold underline" href={"/articles/" + encodeURIComponent(article.slug)} target="_blank" rel="noopener noreferrer">
+                  Compare with the published article
+                </a>
+              )}
+              {article.revisionOf && article.status === "submitted" && <p className="text-sm text-slate-600">Approve to save these edits and the selected cover. Without a new image, the published cover stays the same.</p>}
               {article.status === "published" && cover.file && (
                 <button
                   type="button"
@@ -626,7 +649,7 @@ function ArticleReviewDialog({
                   <Archive size={16} aria-hidden="true" /> Archive article
                 </button>
               ) : (
-                article.canManageContent && (
+                article.canManageContent && !article.revisionOf && (
                   <button type="button" className={primaryButtonClass} onClick={() => prepare("approve")}>
                     Approve and publish
                   </button>

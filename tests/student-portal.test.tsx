@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   submitForReview: vi.fn(),
   withdrawSubmission: vi.fn(),
   deleteDraft: vi.fn(),
+  push: vi.fn(),
+  startRevision: vi.fn(),
   replace: vi.fn(),
   refresh: vi.fn(),
 }));
@@ -20,6 +22,7 @@ vi.mock("@/components/student/convex-api", () => ({
     currentStudent: "currentStudent",
     listMine: "listMine",
     getMine: "getMine",
+    startRevision: "startRevision",
     saveDraft: "saveDraft",
     submitForReview: "submitForReview",
     withdrawSubmission: "withdrawSubmission",
@@ -34,6 +37,7 @@ vi.mock("convex/react", () => ({
     return undefined;
   },
   useMutation: (reference: string) => {
+    if (reference === "startRevision") return mocks.startRevision;
     if (reference === "saveDraft") return mocks.saveDraft;
     if (reference === "submitForReview") return mocks.submitForReview;
     if (reference === "withdrawSubmission") return mocks.withdrawSubmission;
@@ -51,7 +55,7 @@ vi.mock("@/components/student/student-workspace-shell", () => ({
 }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: mocks.replace, refresh: mocks.refresh }),
+  useRouter: () => ({ push: mocks.push, replace: mocks.replace, refresh: mocks.refresh }),
 }));
 
 vi.mock("next/link", () => ({
@@ -160,7 +164,7 @@ describe("student article portal", () => {
     expect(screen.getByRole("button", { name: "Submit for review" })).toBeInTheDocument();
   });
 
-  it("presents statuses and status-appropriate actions in the dashboard", () => {
+  it("presents statuses and status-appropriate actions in the dashboard", async () => {
     mocks.queryArticles = [
       article({ _id: "draft-1" }),
       article({ _id: "review-1", title: "Sports week", status: "submitted" }),
@@ -175,6 +179,10 @@ describe("student article portal", () => {
     render(<StudentArticlesDashboard student={student} />);
 
     expect(screen.getByText("Awaiting review", { selector: "span" })).toBeInTheDocument();
+    mocks.startRevision.mockResolvedValue("revision-1");
+    fireEvent.click(screen.getByRole("button", { name: "Edit published article" }));
+    expect(mocks.startRevision).toHaveBeenCalledWith({ articleId: "published-1" });
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/student/articles/revision-1/edit"));
     expect(screen.getAllByText("Published").length).toBeGreaterThan(0);
     expect(screen.getByRole("link", { name: /continue editing/i })).toHaveAttribute(
       "href",

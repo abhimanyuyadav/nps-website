@@ -9,6 +9,7 @@ export const studentArticlesApi = {
     "articles:listMine",
   ),
   getMine: makeFunctionReference<"query", { articleId: string }, StudentArticle | null>("articles:getMine"),
+  startRevision: makeFunctionReference<"mutation", { articleId: string }, string>("articles:startRevision"),
   saveDraft: makeFunctionReference<
     "mutation",
     { articleId?: string; article: StudentArticleDraftInput },

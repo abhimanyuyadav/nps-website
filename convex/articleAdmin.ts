@@ -42,8 +42,13 @@ async function requiredAuthor(ctx: QueryCtx | MutationCtx, authorId: Id<"student
 
 async function fullAdminArticle(ctx: QueryCtx | MutationCtx, article: Doc<"articles">) {
   const author = await requiredAuthor(ctx, article.authorId);
+  const source = article.revisionOf ? await ctx.db.get("articles", article.revisionOf) : null;
+  const preview = source?.status === "published" && source.authorId === article.authorId
+    ? { ...article, slug: source.slug, featuredImageId: source.featuredImageId,
+        featuredImageAlt: source.featuredImageAlt, editorialCover: source.editorialCover }
+    : article;
   return {
-    ...(await toAdminArticleSummary(ctx, article, author)),
+    ...(await toAdminArticleSummary(ctx, preview, author)),
     canManageContent: true as const,
     body: article.body,
     tags: article.tags,
@@ -56,15 +61,19 @@ export const listArticles = internalQuery({
   args: {
     paginationOpts: paginationOptsValidator,
     status: moderationStatusValidator,
+    revisionsOnly: v.optional(v.boolean()),
   },
   returns: paginationResultValidator(adminArticleSummaryValidator),
   handler: async (ctx, args) => {
     await requireRole(ctx, ADMIN_ONLY);
-    const page = await ctx.db
+    const records = ctx.db
       .query("articles")
       .withIndex("by_status_and_updated_at", (q) => q.eq("status", args.status))
-      .order("desc")
-      .paginate(boundedPaginationOpts(args.paginationOpts));
+      .order("desc");
+    const queue = args.revisionsOnly === undefined ? records : records.filter(q =>
+      args.revisionsOnly ? q.neq(q.field("revisionOf"), undefined) : q.eq(q.field("revisionOf"), undefined),
+    );
+    const page = await queue.paginate(boundedPaginationOpts(args.paginationOpts));
     return {
       ...page,
       page: await Promise.all(
@@ -271,6 +280,27 @@ export const approve = mutation({
       });
     }
     const now = Math.max(Date.now(), article.updatedAt + 1);
+    if (article.revisionOf) {
+      const original = await ctx.db.get("articles", article.revisionOf);
+      if (article.status !== "submitted" || !original || original.status !== "published" ||
+          original.authorId !== article.authorId || original.updatedAt !== article.baseVersion) {
+        throw new ConvexError({ code: "STALE", message: "The published article changed or is unavailable. Return these edits and ask the author to start from the latest article." });
+      }
+      const cover = args.cover ? await registerReviewedCover(ctx, article, args.cover) : {};
+      await ctx.db.patch("articles", original._id, {
+        ...cleanArticleDraft(article), ...cover, reviewedBy: actor._id, reviewedAt: now,
+        updatedAt: Math.max(original.updatedAt + 1, now),
+      });
+      await removePendingArticleCover(ctx, article._id);
+      await ctx.db.delete("articles", article._id);
+      await recordDeleted(ctx, "articles", "submitted");
+      await writeAudit(ctx, actor, {
+        action: "article.revision_approved", entityType: "articles", entityId: original._id,
+        summary: "Approved student edits to " + article.title,
+        metadata: { revisionId: article._id, studentProfileId: article.authorId },
+      });
+      return { ok: true as const, status: "published" as const, publishedAt: original.publishedAt ?? now };
+    }
     const slug = article.slug ?? (await uniqueArticleSlug(ctx, article.title, article._id));
     const cover = args.cover ? await registerReviewedCover(ctx, article, args.cover) : {};
     await ctx.db.patch("articles", article._id, {

@@ -7,6 +7,7 @@ export type Student = {
 export type StudentArticleStatus = "draft" | "submitted" | "rejected" | "published" | "archived";
 
 export type StudentArticle = {
+  revisionOf?: string;
   _id: string;
   _creationTime: number;
   title: string;
@@ -35,6 +36,7 @@ export type StudentArticleSummary = Pick<
   | "updatedAt"
   | "submittedAt"
   | "publishedAt"
+  | "revisionOf"
   | "publicSlug"
 > & {
   reviewNote?: string;

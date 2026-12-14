@@ -11,6 +11,7 @@ export const studentArticleDraftInputValidator = v.object({
 
 const studentArticleFields = {
   _id: v.id("articles"),
+  revisionOf: v.optional(v.id("articles")),
   _creationTime: v.number(),
   title: v.string(),
   excerpt: v.string(),
@@ -30,6 +31,7 @@ export const studentArticleValidator = v.object(studentArticleFields);
 
 export const studentArticleSummaryValidator = v.object({
   _id: v.id("articles"),
+  revisionOf: v.optional(v.id("articles")),
   _creationTime: v.number(),
   title: v.string(),
   excerpt: v.string(),
@@ -68,6 +70,7 @@ export const publicArticleValidator = v.object({
 
 const adminArticleSummaryFields = {
   _id: v.id("articles"),
+  revisionOf: v.optional(v.id("articles")),
   _creationTime: v.number(),
   title: v.string(),
   excerpt: v.string(),

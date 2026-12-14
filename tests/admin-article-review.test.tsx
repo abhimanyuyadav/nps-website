@@ -120,12 +120,20 @@ describe("student article moderation", () => {
       expect(mocks.remove).toHaveBeenCalledWith({ id: detail._id, expectedUpdatedAt: detail.updatedAt }),
     );
   });
+  it("separates edits from new submissions", () => {
+    render(<ArticleReviewManager />);
+    fireEvent.click(screen.getByRole("button", { name: "Student edits" }));
+    expect(mocks.usePaginatedQuery).toHaveBeenCalledWith(
+      "articleAdmin:listArticles", { status: "submitted", revisionsOnly: true }, { initialNumItems: 40 },
+    );
+  });
+
   it("loads the full article only after opening a summary row and confirms publication", async () => {
     render(<ArticleReviewManager />);
 
     expect(mocks.usePaginatedQuery).toHaveBeenCalledWith(
       "articleAdmin:listArticles",
-      { status: "submitted" },
+      { status: "submitted", revisionsOnly: false },
       { initialNumItems: 40 },
     );
     expect(screen.queryByRole("option", { name: "Draft" })).not.toBeInTheDocument();

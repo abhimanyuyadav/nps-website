@@ -92,6 +92,44 @@ export const getMine = query({
   },
 });
 
+// Keep proposed changes separate from the public row until a staff review.
+export const startRevision = mutation({
+  args: { articleId: v.id("articles") },
+  returns: v.id("articles"),
+  handler: async (ctx, { articleId }) => {
+    const { profile, article } = await ownedArticle(ctx, articleId);
+    if (article.status !== "published" || article.revisionOf)
+      throw new ConvexError("Only a published article can be revised.");
+    const existing = await ctx.db.query("articles")
+      .withIndex("by_revision_source", q => q.eq("revisionOf", articleId)).unique();
+    if (existing) {
+      if (existing.authorId !== profile._id) throw new ConvexError("Article not found.");
+      return existing._id;
+    }
+    await enforceRateLimit(ctx, {
+      key: profile._id, scope: "student-articles:create", limit: 10, windowMs: 86400000,
+    });
+    const retained = await ctx.db.query("articles")
+      .withIndex("by_author_id_and_updated_at", q => q.eq("authorId", profile._id))
+      .take(MAX_ARTICLES_PER_STUDENT);
+    if (retained.length >= MAX_ARTICLES_PER_STUDENT)
+      throw new ConvexError("You have reached the article limit. Remove an unused draft first.");
+    const now = Date.now();
+    const id = await ctx.db.insert("articles", {
+      ...cleanArticleDraft(article), authorId: profile._id, revisionOf: articleId,
+      baseVersion: article.updatedAt, status: "draft", featured: false, seo: {},
+      primaryCoverManaged: true, createdAt: now, updatedAt: now,
+    });
+    await recordCreated(ctx, "articles", "draft");
+    await writeAudit(ctx, null, {
+      action: "article.revision_started", entityType: "articles", entityId: articleId,
+      summary: "The author started a private edit of a published article.",
+      metadata: { studentProfileId: profile._id, revisionId: id },
+    });
+    return id;
+  },
+});
+
 export const saveDraft = mutation({
   args: {
     articleId: v.optional(v.id("articles")),
@@ -188,7 +226,7 @@ export const submitForReview = mutation({
     });
     validateArticleForSubmission(article);
     const now = Math.max(Date.now(), article.updatedAt + 1);
-    const slug = article.slug ?? (await uniqueArticleSlug(ctx, article.title, article._id));
+    const slug = article.revisionOf ? undefined : article.slug ?? (await uniqueArticleSlug(ctx, article.title, article._id));
     await ctx.db.patch("articles", article._id, {
       slug,
       status: "submitted",

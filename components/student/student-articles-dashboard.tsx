@@ -4,6 +4,7 @@ import { ArrowRight, BookOpenCheck, Clock3, FilePenLine, LoaderCircle, Plus } fr
 import { useQuery } from "convex/react";
 import Link from "next/link";
 import type { ComponentType } from "react";
+import { EditPublishedArticle } from "./edit-published-article";
 import { ArticleStatusBadge } from "./article-status-badge";
 import { studentArticlesApi } from "./convex-api";
 import { useStudentSession } from "./student-session-gate";
@@ -99,6 +100,7 @@ export function StudentArticlesDashboard({ student: studentOverride }: { student
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-3">
                         <ArticleStatusBadge status={article.status} />
+                        {article.revisionOf && <span className="text-xs font-bold text-indigo-800">Changes to a published article</span>}
                         <span className="text-xs font-bold text-slate-500">{article.category}</span>
                       </div>
                       <h3 className="mt-3 text-xl font-black tracking-tight [overflow-wrap:anywhere] text-[#12123a]">
@@ -115,7 +117,9 @@ export function StudentArticlesDashboard({ student: studentOverride }: { student
                       )}
                     </div>
                     <div className="flex shrink-0 flex-col gap-2 sm:flex-row lg:flex-col">
-                      <Link
+                      {article.status === "published" ? (
+                        <EditPublishedArticle articleId={article._id} />
+                      ) : <Link
                         href={`/student/articles/${encodeURIComponent(article._id)}/edit`}
                         className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:border-sky-200 hover:bg-sky-50"
                       >
@@ -123,7 +127,7 @@ export function StudentArticlesDashboard({ student: studentOverride }: { student
                           ? "Continue editing"
                           : "View details"}
                         <ArrowRight size={15} aria-hidden="true" />
-                      </Link>
+                      </Link>}
                       {article.status === "published" && article.publicSlug && (
                         <Link
                           href={`/articles/${encodeURIComponent(article.publicSlug)}`}

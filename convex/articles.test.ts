@@ -96,6 +96,58 @@ describe("student article publishing", () => {
     process.env.CLERK_JWT_ISSUER_DOMAIN = "https://convex.test";
   });
 
+  it("reviews private author edits in place and protects later admin changes", async () => {
+    const t = setup();
+    const { client: student } = await studentIdentity(t, "writer@example.com", "Student Writer");
+    const { client: other } = await studentIdentity(t, "other@example.com", "Other Student");
+    const admin = await staffIdentity(t, "admin");
+    const publisher = await staffIdentity(t, "publisher");
+    const { _id: articleId } = await student.mutation(api.articles.saveDraft, { article: draftInput });
+    const sent = await student.mutation(api.articles.submitForReview, { articleId });
+    await admin.mutation(api.articleAdmin.approve, { id: articleId, expectedUpdatedAt: sent.updatedAt });
+    const paginationOpts = { numItems: 20, cursor: null };
+    const live = async () => (await t.query(api.articles.listPublished, { paginationOpts })).page;
+    const [original] = await live();
+    await expect(other.mutation(api.articles.startRevision, { articleId })).rejects.toThrow();
+    const start = () => student.mutation(api.articles.startRevision, { articleId });
+    const id = await start();
+    expect(await start()).toBe(id);
+    const submit = async (revision: typeof id, title: string) => {
+      await student.mutation(api.articles.saveDraft, { articleId: revision, article: { ...draftInput, title } });
+      const row = await student.mutation(api.articles.submitForReview, { articleId: revision });
+      return { id: revision, expectedUpdatedAt: row.updatedAt };
+    };
+    const edit = await submit(id, "Revised student article");
+    const queue = (revisionsOnly: boolean) => admin.query(internal.articleAdmin.listArticles, {
+      status: "submitted", revisionsOnly, paginationOpts,
+    });
+    expect((await queue(true)).page[0].revisionOf).toBe(articleId);
+    expect((await queue(false)).page).toHaveLength(0);
+    expect(await live()).toEqual([original]);
+    await expect(publisher.mutation(api.articleAdmin.approve, edit)).rejects.toThrow();
+    await admin.mutation(api.articleAdmin.reject, { ...edit, note: "Please check the title." });
+    expect(await live()).toEqual([original]);
+    const retry = await submit(id, "A new title for my article");
+    const blob = new Blob(["synthetic image"], { type: "image/webp" });
+    const storageId = await t.run(ctx => ctx.storage.store(blob));
+    await admin.mutation(internal.uploadGate.record, { storageId, inputSize: blob.size, mimeType: "image/webp" });
+    const cover = { storageId, size: blob.size, alt: "Updated artwork" };
+    await admin.mutation(api.articleAdmin.approve, { ...retry, cover });
+    expect(await live()).toMatchObject([{ slug: original.slug, publishedAt: original.publishedAt,
+      title: "A new title for my article", featuredImageAlt: cover.alt }]);
+    expect(await student.query(api.articles.getMine, { articleId: id })).toBeNull();
+    const next = await submit(await start(), "Another change by the author");
+    expect((await admin.query(internal.articleAdmin.getArticle, { id: next.id }))?.featuredImageAlt).toBe(cover.alt);
+    await admin.mutation(api.articleAdmin.approve, next);
+    expect(await live()).toMatchObject([{ title: "Another change by the author", featuredImageAlt: cover.alt }]);
+    const stale = await submit(await start(), "A conflicting change");
+    await admin.mutation(api.articleAdmin.editContent, {
+      id: articleId, expectedUpdatedAt: await reviewVersion(t, articleId), content: draftInput,
+    });
+    await expect(admin.mutation(api.articleAdmin.approve, stale)).rejects.toThrow(/changed/);
+    expect(await live()).toMatchObject([{ title: draftInput.title }]);
+  });
+
   it("requires verification for earlier student sessions when email is activated",async()=>{
     const t=setup();
     const {client}=await studentIdentity(t,"previous@example.test","Test Writer");

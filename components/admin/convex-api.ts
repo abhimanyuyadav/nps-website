@@ -98,6 +98,7 @@ export type StudentArticleStatus = "draft" | "submitted" | "rejected" | "publish
 export type ModeratedStudentArticleStatus = Exclude<StudentArticleStatus, "draft">;
 
 export type AdminStudentArticle = {
+  revisionOf?: string;
   canManageContent?: boolean;
   _id: string;
   _creationTime: number;
@@ -311,7 +312,7 @@ export const articleAdminApi = {
   ),
   listArticles: makeFunctionReference<
     "query",
-    { paginationOpts: PaginationOpts; status: ModeratedStudentArticleStatus },
+    { paginationOpts: PaginationOpts; status: ModeratedStudentArticleStatus; revisionsOnly?: boolean },
     PageResult<AdminStudentArticleSummary>
   >("articleAdmin:listArticles"),
   getArticle: makeFunctionReference<"query", { id: string }, AdminStudentArticle | null>(

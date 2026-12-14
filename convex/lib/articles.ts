@@ -72,6 +72,7 @@ export async function uniqueArticleSlug(
 export function toStudentArticle(article: Doc<"articles">) {
   return {
     _id: article._id,
+    revisionOf: article.revisionOf,
     _creationTime: article._creationTime,
     title: article.title,
     excerpt: article.excerpt,
@@ -91,6 +92,7 @@ export function toStudentArticle(article: Doc<"articles">) {
 export function toStudentArticleSummary(article: Doc<"articles">) {
   return {
     _id: article._id,
+    revisionOf: article.revisionOf,
     _creationTime: article._creationTime,
     title: article.title,
     excerpt: article.excerpt,
@@ -137,6 +139,7 @@ export async function toAdminArticleSummary(
 ) {
   return {
     _id: article._id,
+    revisionOf: article.revisionOf,
     _creationTime: article._creationTime,
     title: article.title,
     excerpt: article.excerpt,

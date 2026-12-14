@@ -230,6 +230,8 @@ export default defineSchema({
     .index("by_status", ["status"]),
 
   articles: defineTable({
+    revisionOf: v.optional(v.id("articles")),
+    baseVersion: v.optional(v.number()),
     authorId: v.id("studentProfiles"),
     authorNameSnapshot: v.optional(v.string()),
     primaryCoverManaged: v.optional(v.boolean()),
@@ -254,6 +256,7 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_slug", ["slug"])
+    .index("by_revision_source", ["revisionOf"])
     .index("by_author_id_and_updated_at", ["authorId", "updatedAt"])
     .index("by_author_id_and_status_and_updated_at", ["authorId", "status", "updatedAt"])
     .index("by_updated_at", ["updatedAt"])

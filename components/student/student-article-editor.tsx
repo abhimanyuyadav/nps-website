@@ -5,6 +5,7 @@ import { useMutation, useQuery } from "convex/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { EditPublishedArticle } from "./edit-published-article";
 import { ArticleStatusBadge, articleStatusPresentation } from "./article-status-badge";
 import { ArticleCoverField, useArticleCover } from "@/components/forms/article-cover-field";
 import { studentArticlesApi } from "./convex-api";
@@ -199,7 +200,7 @@ export function StudentArticleEditor({
       setDirty(false);
       setFeedback({
         kind: "success",
-        message: "Your article is with school staff for review. Readers cannot see it yet.",
+        message: submitted.revisionOf ? "Your changes are with school staff. The published article stays online until they approve your changes." : "Your article is with school staff for review. Readers cannot see it yet.",
       });
     } catch (caught) {
       setFeedback({
@@ -313,6 +314,11 @@ export function StudentArticleEditor({
               <div className="mb-6 flex flex-wrap items-center gap-3 border-b border-slate-200 pb-5">
                 <ArticleStatusBadge status={article.status} />
                 <p className="text-sm text-slate-600">{status?.description}</p>
+                {article.status === "published" && <EditPublishedArticle articleId={article._id} />}
+                {article.revisionOf && <p className="text-sm font-semibold text-indigo-800">
+                  You are editing a private copy. The published article stays online until staff approve your changes.
+                  Leave the cover blank to keep the current photo.
+                </p>}
               </div>
             )}
 
