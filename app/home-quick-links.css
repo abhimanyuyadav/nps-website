@@ -6,10 +6,19 @@
 [data-home-nav="compact"] > a:first-child {
   text-wrap: balance;
 }
+/* The expanded utility strip (40px) and navigation (86px + border) sit above this group. */
+.home-opening {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 127px);
+  min-height: calc(100dvh - 127px);
+}
 [data-layout="quick-links"] {
-  --banner-height: clamp(458px, 42vw, 650px);
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
   background: #0d1635;
-  min-height: var(--banner-height);
+  min-height: auto;
   max-height: none;
 }
 [data-layout="quick-links"] .slide-photo {
@@ -32,7 +41,9 @@
   margin-inline: auto;
 }
 [data-layout="quick-links"] .slide-frame {
-  min-height: var(--banner-height);
+  flex: 1 0 auto;
+  width: 100%;
+  min-height: auto;
   padding-block: 3rem 6.5rem;
 }
 .home-kicker {
@@ -244,9 +255,6 @@
     white-space: normal;
     text-wrap: balance;
     font-size: clamp(8px, 2.55vw, 11px);
-  }
-  [data-layout="quick-links"] {
-    --banner-height: clamp(394px, 92vw, 450px);
   }
   [data-layout="quick-links"] .slide-photo {
     inset: -2.5%;

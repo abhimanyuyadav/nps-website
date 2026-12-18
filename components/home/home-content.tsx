@@ -4,7 +4,7 @@ import { AlumniSection } from "@/components/home/alumni-section";
 import { EcaActivities } from "@/components/home/eca-activities";
 import { GalleryPreview } from "@/components/home/gallery-preview";
 import { NoticeBar } from "./notice-bar";
-import { HomeShortcuts } from "./home-shortcuts";
+import { HomeShortcuts, HomeLatestNotices } from "./home-shortcuts";
 import { HomeHero } from "./home-hero";
 import { ManagementMessage } from "@/components/home/management-message";
 import { NewsEvents } from "@/components/home/news-events";
@@ -25,7 +25,7 @@ export function HomeContent({
   albums,
 }: PublicHome) {
   const compact = !site.classicHomepage;
-  return (
+  const slides = (
     <>
       {noticeBar?.length > 0 && <NoticeBar notices={noticeBar} />}
       <HomeHero
@@ -34,7 +34,17 @@ export function HomeContent({
         hero={sections.hero}
         site={{ schoolName: site.schoolName, description: site.description, location: site.location }}
       />
-      {compact && <HomeShortcuts notices={notices} />}
+    </>
+  );
+  return (
+    <>
+      {compact ? (
+        <div className="home-opening">
+          {slides}
+          <HomeShortcuts />
+        </div>
+      ) : slides}
+      {compact && <HomeLatestNotices notices={notices} />}
 
       <div className="home-deferred-section">
         <Suspense fallback={null}>

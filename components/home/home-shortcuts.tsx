@@ -16,38 +16,40 @@ const dateLabel = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
 });
 
-export function HomeShortcuts({ notices }: { notices: PublicPost[] }) {
+export function HomeShortcuts() {
   return (
-    <>
-      <nav className="home-shortcuts" aria-label="Quick links">
-        <div>
-          {shortcuts.map(([href, label, Icon]) => (
-            <Link key={href} href={href} prefetch={false}>
-              <Icon strokeWidth={1.65} aria-hidden="true" />
-              {label}
-              <ArrowRight aria-hidden="true" />
-            </Link>
-          ))}
-        </div>
-      </nav>
-      {notices.length > 0 && (
-        <section className="home-latest" aria-labelledby="home-notices-title">
-          <p className="home-kicker">School updates</p>
-          <h2 id="home-notices-title">Latest notices</h2>
-          {notices.map(({ id, title, slug, publishedAt }) => (
-            <Link key={id} href={`/notices/${slug}`} prefetch={false}>
-              {publishedAt && Number.isFinite(Date.parse(publishedAt)) && (
-                <time dateTime={publishedAt}>
-                  <CalendarDays aria-hidden="true" />
-                  {dateLabel.format(new Date(publishedAt))}
-                </time>
-              )}
-              <span>{title}</span>
-              <ArrowRight aria-hidden="true" />
-            </Link>
-          ))}
-        </section>
-      )}
-    </>
+    <nav className="home-shortcuts" aria-label="Quick links">
+      <div>
+        {shortcuts.map(([href, label, Icon]) => (
+          <Link key={href} href={href} prefetch={false}>
+            <Icon strokeWidth={1.65} aria-hidden="true" />
+            {label}
+            <ArrowRight aria-hidden="true" />
+          </Link>
+        ))}
+      </div>
+    </nav>
+  );
+}
+
+export function HomeLatestNotices({ notices }: { notices: PublicPost[] }) {
+  if (!notices.length) return null;
+  return (
+    <section className="home-latest" aria-labelledby="home-notices-title">
+      <p className="home-kicker">School updates</p>
+      <h2 id="home-notices-title">Latest notices</h2>
+      {notices.map(({ id, title, slug, publishedAt }) => (
+        <Link key={id} href={`/notices/${slug}`} prefetch={false}>
+          {publishedAt && Number.isFinite(Date.parse(publishedAt)) && (
+            <time dateTime={publishedAt}>
+              <CalendarDays aria-hidden="true" />
+              {dateLabel.format(new Date(publishedAt))}
+            </time>
+          )}
+          <span>{title}</span>
+          <ArrowRight aria-hidden="true" />
+        </Link>
+      ))}
+    </section>
   );
 }

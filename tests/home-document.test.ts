@@ -36,6 +36,9 @@ describe("public homepage document", () => {
       notices: [{ id: "1", slug: "school", title: "Welcome", summary: "Public notice", audiences: [] }],
     };
     const quick = parse(renderHomeDocument({ ...data, home }));
+    expect(quick.querySelector('.home-opening [data-layout="quick-links"]')).toBeTruthy();
+    expect(quick.querySelector(".home-opening > .home-shortcuts")).toBeTruthy();
+    expect(quick.querySelector(".home-opening .home-latest")).toBeNull();
     expect(quick.querySelector("h1")?.textContent).toBe(home.site.schoolName);
     expect(quick.querySelector(".home-intro")?.textContent).toBe("Short welcome");
     expect([...quick.querySelectorAll(".home-shortcuts a")].map((a) => a.getAttribute("href"))).toEqual([
@@ -49,7 +52,7 @@ describe("public homepage document", () => {
       renderHomeDocument({ ...data, home: { ...home, site: { ...home.site, classicHomepage: true } } }),
     );
     expect(original.querySelector("h1")?.textContent).toBe("Classic heading");
-    expect(original.querySelector(".home-shortcuts,.home-latest,[data-home-nav=compact]")).toBeNull();
+    expect(original.querySelector(".home-opening,.home-shortcuts,.home-latest,[data-home-nav=compact]")).toBeNull();
     expect(original.querySelector('[data-layout="original"]')).toBeTruthy();
   });
 
