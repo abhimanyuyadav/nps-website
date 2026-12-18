@@ -380,6 +380,11 @@
     width: 19px;
   }
 }
+@media (max-width: 760px) and (max-height: 640px) {
+  [data-layout="quick-links"] .slide-frame {
+    padding-top: 24px;
+  }
+}
 @media (max-width: 370px) {
   [data-home-nav="compact"] > a:first-child span.text-sm {
     font-size: 12px;
