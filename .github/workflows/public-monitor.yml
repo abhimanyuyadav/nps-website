@@ -1,0 +1,59 @@
+name: Public website malware check
+
+on:
+  schedule:
+    - cron: '32 23 * * *' # 05:17 Nepal time the following day
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/public-monitor.yml'
+      - 'scripts/public_monitor.py'
+      - 'tests/test_public_monitor.py'
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    if: github.repository == 'abhimanyuyadav/nps-website'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/public_monitor.py
+            tests/test_public_monitor.py
+          sparse-checkout-cone-mode: false
+      - name: Test the collector
+        run: python3 -m unittest discover -s tests -p test_public_monitor.py
+      - name: Collect public pages and assets
+        id: collect
+        run: python3 scripts/public_monitor.py "$RUNNER_TEMP/pages"
+      - name: Scan downloaded files with ClamAV
+        if: ${{ !cancelled() && steps.collect.outcome != 'skipped' }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/pages"
+          count=$(find "$dir" -type f | wc -l)
+          test "$count" -gt 0
+          # Pull fresh definitions with the official image. Only the public sample
+          # is mounted. Never pass credentials or the checkout to the scanner.
+          docker run --rm --pull=always --network none --cap-drop ALL \
+            --security-opt no-new-privileges --read-only --tmpfs /tmp:rw,noexec,size=256m \
+            --mount "type=bind,source=$dir,target=/sample,readonly" \
+            --entrypoint clamscan clamav/clamav:stable \
+            --recursive --infected --fail-if-cvd-older-than=3 /sample \
+            | tee "$RUNNER_TEMP/result"
+          grep -Eq "^Scanned files: +${count}$" "$RUNNER_TEMP/result"
+          grep -Eq '^Infected files: +0$' "$RUNNER_TEMP/result"
+          if [[ "${{ steps.collect.outcome }}" == success ]]; then
+            echo "ClamAV checked $count public files. No detections." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Flag an incomplete check or a detection
+        if: failure()
+        run: |
+          echo "::error::Public scan needs review. Check the failed step and scan summary before concluding that any file is infected."
+          echo "Check the failed step. A download or scanner error is not evidence of malware." >> "$GITHUB_STEP_SUMMARY"
