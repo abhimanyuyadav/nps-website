@@ -292,14 +292,16 @@ export function AssistantPanel({
                       <Link
                         className="inline-flex max-w-full items-center gap-1 text-xs font-bold break-words text-sky-800 underline"
                         href={source.href}
+                        aria-label={
+                          sourceLinksNewTab && !message.choosing
+                            ? `${source.title} (opens in a new tab)`
+                            : undefined
+                        }
                         onClick={sourceLinksNewTab && !message.choosing ? undefined : onClose}
                         target={sourceLinksNewTab && !message.choosing ? "_blank" : undefined}
                         rel={sourceLinksNewTab ? "noreferrer" : undefined}
                       >
                         {source.title}
-                        {sourceLinksNewTab && !message.choosing && (
-                          <span className="sr-only"> (opens in a new tab)</span>
-                        )}
                         <ExternalLink size={11} aria-hidden="true" />
                       </Link>
                     </li>

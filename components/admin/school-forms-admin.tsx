@@ -428,6 +428,7 @@ function Workspace() {
         {results.map((f) => (
           <button
             key={f._id}
+            aria-label={`${f.title} ${f.status}`}
             className="flex w-full items-center justify-between gap-3 border-t py-3 text-left"
             onClick={() => {
               choose(f._id);

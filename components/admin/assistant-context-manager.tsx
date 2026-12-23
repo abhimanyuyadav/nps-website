@@ -359,12 +359,12 @@ export function AssistantContextManager({ contextLimit = 200 }: { contextLimit?:
                           {context.publicPath ? (
                             <a
                               href={context.publicPath}
+                              aria-label={`${context.publicPath} (opens in a new tab)`}
                               target="_blank"
                               rel="noreferrer"
                               className="font-bold break-all text-sky-800 underline"
                             >
                               {context.publicPath}
-                              <span className="sr-only"> (opens in a new tab)</span>
                             </a>
                           ) : (
                             "No school page linked"
