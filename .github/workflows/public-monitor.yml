@@ -39,12 +39,20 @@ jobs:
           dir="$RUNNER_TEMP/pages"
           count=$(find "$dir" -type f | wc -l)
           test "$count" -gt 0
-          # Pull fresh definitions with the official image. Only the public sample
-          # is mounted. Never pass credentials or the checkout to the scanner.
-          docker run --rm --pull=always --network none --cap-drop ALL \
+          # Refresh signatures separately. The updater never sees the sample.
+          docker pull clamav/clamav:stable
+          image=$(docker image inspect --format '{{.Id}}' clamav/clamav:stable)
+          db=$(docker volume create)
+          trap 'docker volume rm "$db" >/dev/null' EXIT
+          docker run --rm --cap-drop ALL --security-opt no-new-privileges \
+            --user clamav --mount "type=volume,source=$db,target=/var/lib/clamav" \
+            --entrypoint freshclam "$image" --stdout
+          # Only the isolated scanner gets read-only access to the public sample.
+          docker run --rm --network none --cap-drop ALL \
             --security-opt no-new-privileges --read-only --tmpfs /tmp:rw,noexec,size=256m \
             --mount "type=bind,source=$dir,target=/sample,readonly" \
-            --entrypoint clamscan clamav/clamav:stable \
+            --mount "type=volume,source=$db,target=/var/lib/clamav,readonly" \
+            --entrypoint clamscan "$image" \
             --recursive --infected --fail-if-cvd-older-than=3 /sample \
             | tee "$RUNNER_TEMP/result"
           grep -Eq "^Scanned files: +${count}$" "$RUNNER_TEMP/result"
