@@ -1,12 +1,12 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { getPublicFormConfiguration } from "./form-configuration";
+import { getSubmissionConfiguration, turnstileMode } from "./form-configuration";
 import { getRequestIp, requestFingerprint, requestNetworkKey } from "./request-security";
 
 const FORM_SESSION_COOKIE = "nps_form_session";
 
 export function preparePublicFormRequest(request: NextRequest) {
-  const configuration = getPublicFormConfiguration();
+  const configuration = getSubmissionConfiguration();
   if (!configuration) return null;
   const { fingerprintSecret, formServiceSecret, convexUrl } = configuration;
 
@@ -58,9 +58,10 @@ export async function verifyTurnstile(
   request: NextRequest,
   expectedAction: string,
 ) {
+  const mode = turnstileMode();
+  if (mode === "disabled") return true;
   const secret = process.env.TURNSTILE_SECRET_KEY;
-  if (!secret) return true;
-  if (!token) return false;
+  if (mode !== "enabled" || !secret || !token) return false;
 
   const form = new FormData();
   form.set("secret", secret);
@@ -78,7 +79,7 @@ export async function verifyTurnstile(
     const result = (await response.json()) as { success?: boolean; action?: string; hostname?: string };
     return Boolean(
       response.ok &&
-      result.success &&
+      result.success === true &&
       result.action === expectedAction &&
       result.hostname === request.nextUrl.hostname,
     );

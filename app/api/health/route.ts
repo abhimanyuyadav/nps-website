@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isConfiguredSecret } from "@/lib/security/configuration";
+import { turnstileMode } from "@/lib/server/form-configuration";
 import { getSiteUrl } from "@/lib/server/site-url";
 
 export const dynamic = "force-dynamic";
@@ -16,9 +17,7 @@ function isConfiguredUrl(value: string | undefined, allowLocalhost = false) {
 }
 
 export function GET() {
-  const turnstileConfigured = Boolean(
-    process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || process.env.TURNSTILE_SECRET_KEY,
-  );
+  const turnstile = turnstileMode();
   const configuration = {
     siteUrl: isConfiguredUrl(getSiteUrl(), process.env.NODE_ENV !== "production"),
     convex: isConfiguredUrl(process.env.NEXT_PUBLIC_CONVEX_URL),
@@ -37,9 +36,7 @@ export function GET() {
     assistantGateway: isConfiguredSecret(process.env.ASSISTANT_SERVICE_SECRET),
     formSigning: isConfiguredSecret(process.env.FORM_SERVICE_SECRET),
     requestFingerprinting: isConfiguredSecret(process.env.REQUEST_FINGERPRINT_SECRET),
-    turnstile: turnstileConfigured
-      ? Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && process.env.TURNSTILE_SECRET_KEY)
-      : true,
+    turnstile: turnstile !== "incomplete",
   };
   const ready = Object.values(configuration).every(Boolean);
 
@@ -48,6 +45,7 @@ export function GET() {
       status: ready ? "ready" : "configuration_required",
       service: "nps-digital-school",
       checkScope: "configuration_only",
+      turnstileMode: turnstile,
       configuration,
       timestamp: new Date().toISOString(),
     },

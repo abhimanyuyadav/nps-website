@@ -20,7 +20,7 @@ This project deliberately does not implement attendance, grades, fees, examinati
 - A Convex project
 - A Clerk application with a JWT template named `convex`
 - A paid Google AI project and Gemini authorization key for production
-- Optional: Cloudflare Turnstile and an idempotent notification-delivery webhook
+- Cloudflare Turnstile for Vercel production forms and an optional idempotent notification-delivery webhook
 
 ## Local setup
 
@@ -120,7 +120,8 @@ Before launch:
 - Students can edit only their own eligible drafts. Only an administrator can approve an article, and public
   article queries return approved contributions without account email or private review notes.
 - Public queries return published content only.
-- Public forms use server-side validation, honeypots, request fingerprint limits, idempotency keys, and optional Turnstile verification.
+- Public forms use server-side validation, honeypots, request fingerprint limits, idempotency keys, and Turnstile verification. Set both `NEXT_PUBLIC_TURNSTILE_SITE_KEY` at build time and `TURNSTILE_SECRET_KEY` on the server. Missing either key on Vercel production, or setting only one key anywhere, pauses submissions. Outside Vercel production both keys may be omitted together for testing.
+- Check `/api/health` for configuration readiness. The `turnstileMode` field distinguishes enabled, incomplete and disabled configurations. This check does not contact Cloudflare or test delivery. Monitor the public homepage separately for availability.
 - Convex Storage IDs are stored instead of permanent media URLs; public media URLs should be treated as bearer links.
 - Gemini runs through durable Convex Agent threads with bounded history, exact-message retries, rate limiting, and grounding limited to published site/admin context; it has no access to admissions or contact records.
 - Administrative changes are attributed in audit logs, and background jobs are visible and retryable.
