@@ -446,7 +446,7 @@ export function SiteHeader({
                       className={`absolute top-full z-[60] -mt-px w-72 max-w-[calc(100vw-2rem)] pt-2 ${index >= navigation.length - 2 ? "right-0" : "left-0"}`}
                     >
                       <div
-                        style={{ animationDuration: "260ms" }}
+                        data-motion="menu"
                         className="anim-fade-up relative rounded-2xl border border-slate-200 bg-white shadow-[0_24px_60px_rgba(18,18,58,.18)]"
                       >
                         <span
@@ -518,7 +518,7 @@ export function SiteHeader({
           ref={mobileDialogRef}
           id="mobile-navigation-dialog"
           className="anim-fade-in fixed inset-0 z-[80] bg-[#12123a]/60 backdrop-blur-sm xl:hidden"
-          style={{ animationDuration: "260ms" }}
+          data-motion="menu"
           role="dialog"
           aria-modal="true"
           aria-label="Mobile navigation"
@@ -526,9 +526,8 @@ export function SiteHeader({
         >
           <div
             className="ml-auto flex h-full w-full max-w-sm flex-col overflow-y-auto bg-white shadow-2xl"
-            style={{ animation: "nps-drawer-in 380ms cubic-bezier(.16,1,.3,1) both" }}
+            data-motion="drawer"
           >
-            <style>{`@keyframes nps-drawer-in{from{transform:translateX(100%)}to{transform:none}}`}</style>
             <div className="flex items-center justify-between bg-[#2e3192] p-5 text-white">
               <span className="flex items-center gap-2.5">
                 <SchoolEmblems logoUrl={logoUrl} menu />
@@ -549,7 +548,8 @@ export function SiteHeader({
                 <div
                   key={item.href}
                   className="anim-fade-up border-b border-slate-100 py-1"
-                  style={{ animationDelay: `${60 + index * 45}ms`, animationDuration: "420ms" }}
+                  ref={(item) => { if (item) item.style.animationDelay = 60 + index * 45 + "ms"; }}
+                  data-motion="menu-item"
                 >
                   <div className="flex items-center gap-2">
                     <NavigationLink
@@ -584,7 +584,7 @@ export function SiteHeader({
                       role="group"
                       aria-label={`${item.label} submenu`}
                       className="anim-fade-up mb-2 rounded-xl bg-slate-50 p-2"
-                      style={{ animationDuration: "260ms" }}
+                      data-motion="menu"
                     >
                       {item.items.map(([label, href, external, description]) => (
                         <NavigationLink

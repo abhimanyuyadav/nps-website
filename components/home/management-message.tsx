@@ -19,9 +19,7 @@ export function ManagementMessage({
       <div
         aria-hidden="true"
         className="absolute inset-0 -z-10 opacity-[0.35]"
-        style={{
-          backgroundImage: "radial-gradient(70% 60% at 15% 0%, rgba(74,81,189,.5) 0%, rgba(30,31,92,0) 65%)",
-        }}
+        data-glow="management"
       />
       <div className="mx-auto max-w-7xl">
         <Reveal className="max-w-2xl">

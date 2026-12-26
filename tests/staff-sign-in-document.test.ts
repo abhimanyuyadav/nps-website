@@ -11,6 +11,8 @@ describe("staff sign-in document", () => {
     expect(html).toContain('href="/sign-in?staff-method=google"');
     expect(html).toContain('href="/sign-in?staff-method=email"');
     expect(html).not.toContain("<script");
+    expect(html).not.toMatch(/<style\b|\sstyle=/i);
+    expect(html).toContain('rel="stylesheet" href="/school-home-assets/staff-');
     expect(schoolContentSecurityPolicy("none")).toContain("script-src 'none'");
   });
 

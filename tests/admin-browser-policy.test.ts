@@ -48,6 +48,15 @@ describe("production admin script policy", () => {
     expect(first.get("cache-control")).toContain("no-store");
   });
 
+  it("restricts the staff chooser without applying that policy to Clerk screens", async () => {
+    const policy = (await render("/sign-in", false)).get("content-security-policy");
+    expect(policy).toContain("script-src 'none'");
+    expect(policy).toContain("style-src 'self'; style-src-attr 'none'");
+    for (const path of ["/sign-in?staff-method=email", "/sign-in?staff-ui=next"]) {
+      expect((await render(path, false)).get("content-security-policy") ?? "").not.toContain("script-src 'none'");
+    }
+  });
+
   it("keeps signed-out navigation on the existing sign-in path", async () => {
     const redirect = await render("/admin/users", false);
     expect(redirect.get("location")).toBe("https://school.test/sign-in");

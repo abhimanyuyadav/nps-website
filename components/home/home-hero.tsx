@@ -42,24 +42,24 @@ export function HomeHero({
         </p>
         <h1
           className="anim-fade-up mt-6 text-[2.6rem] leading-[1.02] font-extrabold tracking-[-.045em] sm:text-6xl lg:text-[4.4rem]"
-          style={{ animationDelay: "120ms" }}
+          data-hero-delay="120"
         >
           {hero?.heading ?? site.schoolName}
         </h1>
         <p
           className="anim-fade-up mt-5 text-base font-semibold text-sky-200 sm:text-lg"
-          style={{ animationDelay: "180ms" }}
+          data-hero-delay="180"
         >
           {schoolSearchName} ({schoolSearchShortName}) · Garuda, Rautahat, Nepal
         </p>
         <p
           className="anim-fade-up mt-7 max-w-2xl text-base leading-8 text-slate-200 sm:text-lg"
-          style={{ animationDelay: "240ms" }}
+          data-hero-delay="240"
         >
           {hero?.body ?? site.description}
         </p>
         {hero?.ctaLabel && hero.ctaHref && (
-          <div className="anim-fade-up mt-9 flex flex-wrap gap-3" style={{ animationDelay: "340ms" }}>
+          <div className="anim-fade-up mt-9 flex flex-wrap gap-3" data-hero-delay="340">
             <Link
               prefetch={false}
               href={hero.ctaHref}

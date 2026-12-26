@@ -36,7 +36,10 @@ export function schoolContentSecurityPolicy(
         : scriptMode === "public"
           ? "script-src 'self' https://challenges.cloudflare.com"
           : `script-src 'self' ${inlineScripts}${isProduction ? "" : " 'unsafe-eval'"} https://*.clerk.accounts.dev https://*.clerk.com https://*.protect.clerk.com https://challenges.cloudflare.com${clerkFapiOrigin}`,
-    "style-src 'self' 'unsafe-inline'",
+    // Clerk UI can load on demand even on the native staff email form.
+    ...(scriptMode === "public" || scriptMode === "none"
+      ? ["style-src 'self'", "style-src-attr 'none'"]
+      : ["style-src 'self' 'unsafe-inline'"]),
     "font-src 'self' data:",
     `img-src 'self' data: blob: https://*.convex.cloud https://img.clerk.com https://images.clerk.dev${clerkFapiOrigin}`,
     "media-src 'self' blob: https://*.convex.cloud",

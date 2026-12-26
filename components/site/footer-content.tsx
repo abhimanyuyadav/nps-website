@@ -36,9 +36,7 @@ export function FooterContent({
       <div
         aria-hidden="true"
         className="absolute inset-0 -z-10 opacity-40"
-        style={{
-          backgroundImage: "radial-gradient(60% 70% at 12% 0%, rgba(74,81,189,.40) 0%, rgba(18,18,58,0) 70%)",
-        }}
+        data-glow="footer"
       />
       <div className="border-b border-white/10 px-4 py-14 sm:px-6 lg:px-8">
         <Reveal className="mx-auto grid max-w-7xl gap-8 rounded-3xl border border-white/10 bg-white/[0.04] p-7 backdrop-blur-sm sm:p-10 lg:grid-cols-[1fr_.9fr] lg:items-center">

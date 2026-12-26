@@ -8,6 +8,9 @@ let observer: IntersectionObserver | undefined;
 
 export function observeReveal(node: HTMLElement | null) {
   if (!node) return;
+  const delay = Number(node.dataset.delay);
+  if (delay > 0 && Number.isFinite(delay)) node.style.setProperty("--reveal-delay", delay + "ms");
+  else node.style.removeProperty("--reveal-delay");
   if (!("IntersectionObserver" in window)) {
     node.dataset.revealed = "true";
     return;
@@ -52,7 +55,7 @@ export function Reveal({
     <Tag
       ref={observeReveal}
       data-reveal={variant}
-      style={delay ? ({ "--reveal-delay": `${delay}ms` } as React.CSSProperties) : undefined}
+      data-delay={delay || undefined}
       className={`reveal ${className}`}
       {...rest}
     >

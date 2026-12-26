@@ -121,10 +121,6 @@ export function HeroCarousel({
             key={slide.src}
             aria-hidden={slideIndex !== index}
             className="slide-photo absolute inset-0 -z-30 ease-[cubic-bezier(.16,1,.3,1)]"
-            style={{
-              opacity: slideIndex === index ? 1 : 0,
-              transition: `opacity ${CROSSFADE_MS}ms cubic-bezier(.16,1,.3,1)`,
-            }}
           >
             <Image
               src={slide.src}
@@ -193,18 +189,8 @@ export function HeroCarousel({
                         <span
                           key={`${index}-${paused}-${reduced}`}
                           className="block h-full w-full bg-[#f0bd3a]"
-                          style={
-                            reduced
-                              ? { transform: "scaleX(1)" }
-                              : {
-                                  transformOrigin: "left center",
-                                  animationName: "nps-sweep",
-                                  animationDuration: `${INTERVAL_MS}ms`,
-                                  animationTimingFunction: "linear",
-                                  animationFillMode: "both",
-                                  animationPlayState: paused ? "paused" : "running",
-                                }
-                          }
+                          data-progress={reduced ? undefined : "hero"}
+                          data-paused={paused}
                         />
                       )}
                     </button>

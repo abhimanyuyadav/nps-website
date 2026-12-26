@@ -89,13 +89,7 @@ export function ManagementCarousel({ leaders }: { leaders: readonly PublicLeader
               key={leader.id}
               aria-hidden={leaderIndex !== index}
               className="absolute inset-0"
-              style={{
-                opacity: leaderIndex === index ? 1 : 0,
-                transform: leaderIndex === index ? "scale(1)" : "scale(1.04)",
-                transition: reduced
-                  ? undefined
-                  : "opacity 900ms cubic-bezier(.16,1,.3,1), transform 1200ms cubic-bezier(.16,1,.3,1)",
-              }}
+              data-leader-slide=""
             >
               {leader.photoUrl ? (
                 <PublicImage
@@ -227,14 +221,8 @@ export function ManagementCarousel({ leaders }: { leaders: readonly PublicLeader
                       <span
                         key={`${index}-${paused}`}
                         className="block h-full w-full bg-[#f0bd3a]"
-                        style={{
-                          transformOrigin: "left center",
-                          animationName: "nps-sweep",
-                          animationDuration: `${INTERVAL_MS}ms`,
-                          animationTimingFunction: "linear",
-                          animationFillMode: "both",
-                          animationPlayState: paused ? "paused" : "running",
-                        }}
+                        data-progress="leader"
+                        data-paused={paused}
                       />
                     </span>
                   )}

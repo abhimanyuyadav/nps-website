@@ -54,6 +54,10 @@ describe("public homepage document", () => {
     expect(original.querySelector("h1")?.textContent).toBe("Classic heading");
     expect(original.querySelector(".home-opening,.home-shortcuts,.home-latest,[data-home-nav=compact]")).toBeNull();
     expect(original.querySelector('[data-layout="original"]')).toBeTruthy();
+    for (const document of [quick, original]) {
+      expect(document.querySelector("style, [style]")).toBeNull();
+      expect(document.querySelector(".slide-photo img.document-fill")).toBeTruthy();
+    }
   });
 
   it("omits an empty bar and links a single headline without animation", () => {

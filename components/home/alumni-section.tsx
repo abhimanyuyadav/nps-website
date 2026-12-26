@@ -22,10 +22,7 @@ export function AlumniSection({
       <div
         aria-hidden="true"
         className="absolute inset-0 -z-10 opacity-40"
-        style={{
-          backgroundImage:
-            "radial-gradient(55% 60% at 80% 10%, rgba(74,81,189,.45) 0%, rgba(18,18,58,0) 70%)",
-        }}
+        data-glow="alumni"
       />
       <div className="mx-auto grid max-w-7xl gap-12 lg:grid-cols-[.8fr_1.2fr] lg:gap-16">
         <Reveal variant="left">

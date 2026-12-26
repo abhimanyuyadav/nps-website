@@ -50,7 +50,13 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
         headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" },
       });
     }
-    if (mode === "anonymous") return NextResponse.next();
+    if (mode === "anonymous") {
+      const response = NextResponse.next();
+      if (!request.nextUrl.search) {
+        response.headers.set("Content-Security-Policy", schoolContentSecurityPolicy("none"));
+      }
+      return response;
+    }
   }
   return clerkProxy ? clerkProxy(request, event) : continueRequest(request);
 }

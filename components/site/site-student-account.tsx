@@ -225,7 +225,7 @@ export function SiteStudentAccount({ variant, session, isPending, onNavigate }: 
             <div
               id={menuId}
               className="anim-fade-up absolute top-full right-0 z-[90] mt-3 w-60 rounded-2xl border border-slate-200 bg-white p-2 text-slate-700 shadow-[0_22px_55px_rgba(18,18,58,.24)]"
-              style={{ animationDuration: "220ms" }}
+              data-motion="account"
             >
               <div className="border-b border-slate-100 px-3 py-2.5">
                 <p className="truncate text-sm font-extrabold text-[#12123a]">{displayName}</p>

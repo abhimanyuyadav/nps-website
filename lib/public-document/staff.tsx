@@ -27,7 +27,7 @@ export function renderStaffSignIn(
           />
           <title>{title}</title>
           <link rel="icon" href={icon} />
-          <style dangerouslySetInnerHTML={{ __html: STAFF_CSS }} />
+          <link rel="stylesheet" href={STAFF_CSS} />
           {domain && nativeForm && <script defer src={STAFF_SCRIPT} />}
           {domain && (method === "google" || method === "provider") && (
             <>

@@ -17,6 +17,50 @@ const securityHeaders = [
     : []),
 ];
 
+async function documentRewrites() {
+  return {
+    beforeFiles:
+      process.env.NODE_ENV === "production"
+        ? [
+            {
+              source: "/",
+              missing: [{ type: "header" as const, key: "rsc" }],
+              destination: "/school-home-document",
+            },
+            {
+              source: "/sign-in",
+              missing: [
+                { type: "header" as const, key: "rsc" },
+                { type: "query" as const, key: "staff-ui" },
+              ],
+              destination: "/school-staff-sign-in",
+            },
+            ...publicDocumentRoutes
+              .filter(
+                (route) =>
+                  !route.startsWith("/student/") ||
+                  Boolean(
+                    process.env.NEXT_PUBLIC_CONVEX_URL &&
+                    !process.env.NEXT_PUBLIC_CONVEX_URL.includes("your-deployment") &&
+                    process.env.NEXT_PUBLIC_CONVEX_SITE_URL &&
+                    !process.env.NEXT_PUBLIC_CONVEX_SITE_URL.includes("your-deployment"),
+                  ),
+              )
+              .map((pattern) => {
+                const source = pattern.replace(/\[(\w+)\]/g, ":$1");
+                return {
+                  source,
+                  missing: [{ type: "header" as const, key: "rsc" }],
+                  destination: "/school-pages" + source,
+                };
+              }),
+          ]
+        : [],
+    afterFiles: [],
+    fallback: [],
+  };
+}
+
 const nextConfig: NextConfig = {
   // School links are shared with readers that only inspect the HTML head.
   htmlLimitedBots: /.*/,
@@ -32,49 +76,7 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "images.clerk.dev" },
     ],
   },
-  async rewrites() {
-    return {
-      beforeFiles:
-        process.env.NODE_ENV === "production"
-          ? [
-              {
-                source: "/",
-                missing: [{ type: "header" as const, key: "rsc" }],
-                destination: "/school-home-document",
-              },
-              {
-                source: "/sign-in",
-                missing: [
-                  { type: "header" as const, key: "rsc" },
-                  { type: "query" as const, key: "staff-ui" },
-                ],
-                destination: "/school-staff-sign-in",
-              },
-              ...publicDocumentRoutes
-                .filter(
-                  (route) =>
-                    !route.startsWith("/student/") ||
-                    Boolean(
-                      process.env.NEXT_PUBLIC_CONVEX_URL &&
-                      !process.env.NEXT_PUBLIC_CONVEX_URL.includes("your-deployment") &&
-                      process.env.NEXT_PUBLIC_CONVEX_SITE_URL &&
-                      !process.env.NEXT_PUBLIC_CONVEX_SITE_URL.includes("your-deployment"),
-                    ),
-                )
-                .map((pattern) => {
-                  const source = pattern.replace(/\[(\w+)\]/g, ":$1");
-                  return {
-                    source,
-                    missing: [{ type: "header" as const, key: "rsc" }],
-                    destination: "/school-pages" + source,
-                  };
-                }),
-            ]
-          : [],
-      afterFiles: [],
-      fallback: [],
-    };
-  },
+  rewrites: documentRewrites,
   async headers() {
     const privatePages = [
       "/admin/:path*",
@@ -85,8 +87,19 @@ const nextConfig: NextConfig = {
       "/newsletter/unsubscribe",
       "/events/cancel",
     ];
+    // next start gives configured headers precedence over the document handler.
+    // Reuse its exact rewrite conditions so the Next/Clerk UI keeps its own policy.
+    const { beforeFiles } = await documentRewrites();
+    const pageHeaders = beforeFiles
+      .filter(({ destination }) => destination !== "/school-staff-sign-in")
+      .map(({ source, missing }) => ({
+        source,
+        missing,
+        headers: [{ key: "Content-Security-Policy", value: schoolContentSecurityPolicy("public") }],
+      }));
     return [
       { source: "/(.*)", headers: securityHeaders },
+      ...pageHeaders,
       {
         source: "/school-home-assets/:path*",
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],

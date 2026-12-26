@@ -231,8 +231,10 @@ const staffCss = await postcss([tailwind({ base: root })]).process(await readFil
   from: staffCssFile,
 });
 const staffStyles = await build({
-  stdin: { contents: staffCss.css, loader: "css" },
-  write: false,
+  stdin: { contents: staffCss.css.replace("__STAFF_FONT_URL__", assets.font), loader: "css" },
+  outdir: assetsDir,
+  entryNames: "staff-[hash]",
+  metafile: true,
   minify: true,
 });
 
@@ -245,7 +247,7 @@ await build({
   outfile: path.join(generatedDir, "staff.mjs"),
   define: {
     ...common.define,
-    STAFF_CSS: JSON.stringify(staffStyles.outputFiles[0].text.replace("__STAFF_FONT_URL__", assets.font)),
+    STAFF_CSS: JSON.stringify(assetUrl(staffStyles, (file) => file.endsWith(".css"))),
     STAFF_SCRIPT: JSON.stringify(assetUrl(staffBrowserBuild, (file) => file.endsWith(".js"))),
   },
 });
