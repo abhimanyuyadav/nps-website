@@ -100,3 +100,51 @@ class GmailAlerts(unittest.TestCase):
         self.result = {}
         with self.assertRaises(OSError):
             deliver(self.job(), self.dispatch)
+
+    def test_gmail_forms_only_send_fixed_templates_to_the_intended_recipient(self):
+        from email import policy
+        from email.parser import BytesParser
+        for kind in ("contact_receipt", "contact_staff_alert", "newsletter_confirmation"):
+            job = self.job(kind, "reader@example.test")
+            job["mail"] = dict(provider="gmail_forms", sender="school@example.test", staff="staff@example.test")
+            job["data"] = dict(ticketNumber="NPS-C-20261226-A1B2C3D4", confirmationToken="abc-test-only",
+                               formTitle="Private Title", message="Private Body")
+            deliver(job, self.dispatch)
+            raw = base64.urlsafe_b64decode(json.loads(self.requests[-1].data)["raw"])
+            msg = BytesParser(policy=policy.default).parsebytes(raw)
+            expected = "staff@example.test" if kind == "contact_staff_alert" else "reader@example.test"
+            self.assertEqual(msg["To"], expected)
+            self.assertEqual(msg["From"], "school@example.test")
+            self.assertNotIn("Private", msg.get_content())
+            self.assertEqual("abc-test-only" in msg.get_content(), kind == "newsletter_confirmation")
+            self.assertEqual("/admin/contacts" in msg.get_content(), kind == "contact_staff_alert")
+
+    def test_form_sender_scope_and_validation(self):
+        mail = dict(provider="gmail_forms", sender="school@example.test")
+        for kind in ("security_change", "student_reset", "admission_receipt", "event_confirmation",
+                     "newsletter_campaign_delivery", "school_form_alert", "contact_receipt",
+                     "newsletter_confirmation", "contact_staff_alert"):
+            with self.subTest(kind=kind), self.assertRaises(ValueError):
+                deliver(dict(self.job(kind), mail=mail), self.dispatch)
+        valid = dict(self.job("contact_receipt"), mail=mail, data={"ticketNumber": "NPS-C-20261226-A1B2C3D4"})
+        for bad in (dict(valid, mail=dict(mail, sender="other@example.test")),
+                    dict(valid, recipient="test@example.test,extra@example.test"),
+                    dict(valid, type="contact_staff_alert")):
+            with self.assertRaises(ValueError):
+                deliver(bad, self.dispatch)
+        self.assertEqual(self.requests, [])
+
+    def test_labeled_delivery_check_is_sender_only(self):
+        from email import policy
+        from email.parser import BytesParser
+        job = dict(self.job("newsletter_confirmation"), deliveryTest=True,
+                   mail=dict(provider="gmail_forms", sender="school@example.test"),
+                   data={"confirmationToken": "TEST-sample"})
+        with self.assertRaises(ValueError):
+            deliver(job, self.dispatch)
+        self.assertEqual(self.requests, [])
+        deliver(dict(job, recipient="school@example.test"), self.dispatch)
+        raw = base64.urlsafe_b64decode(json.loads(self.requests[-1].data)["raw"])
+        msg = BytesParser(policy=policy.default).parsebytes(raw)
+        self.assertTrue(msg["Subject"].startswith("[NPS delivery test]"))
+        self.assertIn("Staging test only", msg.get_content())

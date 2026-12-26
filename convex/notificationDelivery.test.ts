@@ -134,3 +134,51 @@ it.each(["contact", "admission"] as const)("queues both %s notifications once on
     vi.useRealTimers();
   }
 });
+
+it.each(["new", "old", "invalid", "disabled"] as const)("guards the Gmail cutover for %s jobs", async (mode) => {
+  vi.useFakeTimers();
+  try {
+    const t = convexTest(schema, modules);
+    vi.stubEnv("SCHOOL_MAIL_TRANSPORT", "python");
+    const cutover = Date.now() + (mode === "old" ? 1000 : -1000);
+    vi.stubEnv("FORM_GMAIL_START_MS", mode === "disabled" ? "" : mode === "invalid" ? "0" : String(cutover));
+    await t.run(ctx => ctx.db.insert("schoolMail", {
+      sender: "office@example.test", staff: "head@example.test", updatedAt: Date.now(),
+    }));
+    const sample = { fingerprint: "sample-browser", email: "parent@example.test" };
+    await t.mutation(internal.forms.submitContact, {
+      ...sample, name: "Test visitor", subject: "Hello school", message: "Private test content",
+      consentToContact: true, idempotencyKey: "sample-contact",
+    });
+    for (const suffix of ["first", "second"]) {
+      await t.mutation(internal.forms.subscribeNewsletter, {
+        ...sample, consent: true, idempotencyKey: "subscribe-" + suffix,
+        confirmationToken: "confirmation-" + suffix, unsubscribeToken: "unsubscribe-" + suffix,
+      });
+    }
+    const jobs = await t.run(ctx => ctx.db.query("jobs").collect());
+    expect(jobs).toHaveLength(4);
+    for (const job of jobs) await t.action(internal.jobs.processOne, { jobId: job._id });
+    if (mode !== "new") {
+      expect(send).not.toHaveBeenCalled();
+      const held = await t.run(ctx => ctx.db.query("jobs").collect());
+      expect(held.every(job => job.attempts === 0 && job.status === "queued")).toBe(true);
+      return;
+    }
+    const sent = send.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
+    expect(sent.map(item => item.type).sort()).toEqual(["contact_receipt", "contact_staff_alert", "newsletter_confirmation"]);
+    for (const item of sent) {
+      expect(item.mail.provider).toBe("gmail_forms");
+      expect(item.mail).not.toHaveProperty("sealedKey");
+      expect(JSON.stringify(item)).not.toContain("Private test content");
+      if (item.type === "contact_staff_alert") {
+        expect(item.mail.staff).toBe("head@example.test");
+        expect(item.recipient).toBeUndefined();
+      } else expect(item.recipient).toBe(sample.email);
+    }
+    expect(sent.find(item => item.type === "newsletter_confirmation").data).toEqual({ confirmationToken: "confirmation-second" });
+  } finally {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+  }
+});

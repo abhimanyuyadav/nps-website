@@ -59,17 +59,40 @@ class _NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def _send_security_gmail(job, dispatch):
-    if job["type"] not in ("security_test", "security_change"):
-        raise ValueError("Gmail is only configured for security alerts")
+def _send_gmail(job, dispatch):
     config = json.loads(os.environ["NPS_SECURITY_GMAIL"])
-    sender, recipient = config["sender"], job["recipient"]
+    sender = config["sender"]
+    kind, mail = job["type"], job["mail"]
+    if mail["provider"] == "gmail_forms":
+        if kind not in ("contact_receipt", "contact_staff_alert", "newsletter_confirmation"):
+            raise ValueError("Unapproved form message")
+        if mail.get("sender") != sender:
+            raise ValueError("Unexpected sender")
+        recipient = mail.get("staff") if kind == "contact_staff_alert" else job.get("recipient")
+        data = job["data"]
+        if kind == "newsletter_confirmation":
+            if not re.fullmatch(r"[a-zA-Z0-9_.:@/-]{8,160}", data.get("confirmationToken", "")):
+                raise ValueError("Invalid confirmation")
+        elif not re.fullmatch(r"NPS-C-[0-9]{8}-[A-Z0-9]{8}", data.get("ticketNumber", "")):
+            raise ValueError("Invalid ticket")
+        # Do not let any public form field become email content.
+        field = "confirmationToken" if kind == "newsletter_confirmation" else "ticketNumber"
+        job = {**job, "data": {field: data[field]}}
+    elif kind in ("security_test", "security_change"):
+        recipient = job["recipient"]
+    else:
+        raise ValueError("Unexpected security message")
     for address in (sender, recipient):
         if not isinstance(address, str) or not re.fullmatch(r"[^\s<>,;@\x00-\x1f]+@[^\s<>,;@\x00-\x1f]+\.[^\s<>,;@\x00-\x1f]+", address):
-            raise ValueError("Invalid security inbox")
+            raise ValueError("Invalid email address")
     if job["type"] == "security_test" and not re.fullmatch(r"[a-f0-9]{12}", job["data"]["token"]):
         raise ValueError("Invalid security test")
     subject, body = message(job, os.environ["NEXT_PUBLIC_SITE_URL"].rstrip("/"))
+    if job.get("deliveryTest") is True:
+        if mail["provider"] != "gmail_forms" or recipient != sender:
+            raise ValueError("Delivery checks must stay in the sender inbox")
+        subject = "[NPS delivery test] " + subject
+        body = "Staging test only. No action is needed. The sample link or reference is inactive.\n\n" + body
     msg = EmailMessage(policy=SMTP)
     msg["From"] = sender
     msg["To"] = recipient
@@ -99,9 +122,9 @@ def _send_security_gmail(job, dispatch):
 
 def deliver(job, dispatch=urlopen):
     mail = job["mail"]
-    if mail.get("provider") == "gmail":
+    if mail.get("provider") in ("gmail", "gmail_forms"):
         # Never forward a refresh token or bearer token to a redirect target.
-        return _send_security_gmail(job, build_opener(_NoRedirect).open if dispatch is urlopen else dispatch)
+        return _send_gmail(job, build_opener(_NoRedirect).open if dispatch is urlopen else dispatch)
     subject, body = message(job, os.environ["NEXT_PUBLIC_SITE_URL"].rstrip("/"))
     recipient = mail["staff"] if job["type"] in {"school_form_alert", "contact_staff_alert", "admission_staff_alert"} else job["recipient"]
     for address in (recipient, mail["sender"]):

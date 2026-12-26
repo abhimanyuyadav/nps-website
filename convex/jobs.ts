@@ -203,6 +203,18 @@ export const refreshPublicationClock = internalMutation({
   },
 });
 
+// Only new form jobs may use Gmail. Activating the provider must never flush
+// the previous queue, even when the same subscriber requests another link.
+function formMailRoute(job: { type: string; createdAt: number }) {
+  if (!["contact_receipt", "contact_staff_alert", "newsletter_confirmation"].includes(job.type)) {
+    return "default";
+  }
+  const start = process.env.FORM_GMAIL_START_MS;
+  if (!start) return "default";
+  if (!/^[1-9]\d{12}$/.test(start) || job.createdAt < Number(start)) return "hold";
+  return "gmail_forms";
+}
+
 export const claim = internalMutation({
   args: { jobId: v.id("jobs") },
   returns: v.union(v.null(), jobValidator),
@@ -225,10 +237,11 @@ export const claim = internalMutation({
       ].includes(job.type)
     ) {
       const mail = await ctx.db.query("schoolMail").unique();
-      if (!mail?.sender || !mail.staff || !mail.sealedKey) {
+      const route = formMailRoute(job);
+      if (route === "hold" || !mail?.sender || !mail.staff || (route === "default" && !mail.sealedKey)) {
         await ctx.db.patch("jobs", job._id, {
-          runAt: now + 300000,
-          lastError: "Waiting for the school email settings.",
+          runAt: now + (route === "hold" ? 86400000 : 300000),
+          lastError: route === "hold" ? "Older email held for review." : "Waiting for the school email settings.",
           updatedAt: now,
         });
         return null;
@@ -492,6 +505,9 @@ export const loadContext = internalQuery({
       const id = normalize("contacts");
       const contact = id ? await (ctx.db as any).get("contacts", id) : null;
       if (!contact) return null;
+      if (job.type === "contact_receipt" && job.payload.recipient !== contact.email) {
+        return { suppressed: true, recipient: undefined, template: job.payload.template, data: null };
+      }
       const data =
         job.type === "contact_receipt"
           ? { ticketNumber: contact.ticketNumber, name: contact.name, subject: contact.subject }
@@ -543,8 +559,10 @@ export const loadContext = internalQuery({
       const subscriber = id ? await (ctx.db as any).get("newsletterSubscribers", id) : null;
       const confirmationToken = subscriber?.confirmationToken;
       const unsubscribeToken = subscriber?.unsubscribeToken;
-      if (!subscriber || !confirmationToken || !unsubscribeToken) return null;
       if (
+        !subscriber || !confirmationToken || !unsubscribeToken ||
+        job.payload.recipient !== subscriber.email ||
+        job.idempotencyKey !== `newsletter-confirm:${id}:${shortHash(confirmationToken)}` ||
         subscriber.status !== "pending" ||
         (subscriber.confirmationExpiresAt !== undefined && subscriber.confirmationExpiresAt <= args.now)
       ) {
@@ -731,7 +749,8 @@ export const processOne = internalAction({
           const webhookUrl = notificationWebhookUrl(rawWebhookUrl);
           const pythonMail = process.env.SCHOOL_MAIL_TRANSPORT === "python";
           const mail = pythonMail ? await ctx.runQuery(internal.schoolForms.mailConnection, {}) : null;
-          if (pythonMail && !mail?.sealedKey) {
+          const route = pythonMail ? formMailRoute(job) : "default";
+          if (pythonMail && (route === "hold" || !mail?.sender || !mail.staff || (route === "default" && !mail.sealedKey))) {
             throw new Error("RETRYABLE: school email settings are unavailable.");
           }
           const response = await fetch(webhookUrl, {
@@ -752,14 +771,14 @@ export const processOne = internalAction({
                 ? { mail: {
                     sender: mail.sender,
                     staff: job.type.endsWith("_alert") ? mail.staff : undefined,
-                    sealedKey: mail.sealedKey,
+                    ...(route === "gmail_forms" ? { provider: route } : { sealedKey: mail.sealedKey }),
                   } }
                 : {}),
             }),
             redirect: "error",
             signal: AbortSignal.timeout(12_000),
           });
-          if (!response.ok) {
+          if (!response.ok || (route === "gmail_forms" && response.status !== 204)) {
             const retryable = response.status === 408 || response.status === 429 || response.status >= 500;
             throw new Error(
               `${retryable ? "RETRYABLE" : "NON_RETRYABLE"}: webhook returned ${response.status}.`,
