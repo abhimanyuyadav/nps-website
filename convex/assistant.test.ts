@@ -107,6 +107,30 @@ describe("assistant administration", () => {
     expect(settings?.contact).toMatchObject({ phone: "", email: "" });
   });
 
+  it("allows public references and rejects staff, personal and one-time links in published answers", async () => {
+    const t = convexTest(schema, modules);
+    await insertUser(t, "admin-user", ["admin"]);
+    const admin = t.withIdentity({ subject: "admin-user" });
+    const save = (publicPath: string) =>
+      admin.mutation(api.assistantAdmin.upsertContext, {
+        context: {
+          title: "School resources",
+          category: "Resources",
+          content: "Additional information for families.",
+          keywords: ["school"],
+          publicPath,
+          priority: 50,
+          status: "published",
+        },
+      });
+    for (const path of ["/admin/users", "/student/profile", "/student/account#verify=sample", "/events/cancel"]) {
+      await expect(save(path)).rejects.toThrow(/public school page/);
+    }
+    await save("/downloads?category=school");
+    const published = await t.query(internal.assistantAdmin.listPublishedContexts, {});
+    expect(published.map((entry) => entry.publicPath)).toEqual(["/downloads?category=school"]);
+  });
+
   it("enforces admin-only context CRUD and grounds only published records", async () => {
     const t = convexTest(schema, modules);
     await insertUser(t, "editor-user", ["editor"]);

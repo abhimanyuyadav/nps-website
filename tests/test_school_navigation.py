@@ -31,6 +31,17 @@ class SchoolNavigationTests(unittest.TestCase):
             if "[" not in path and path not in excluded:
                 self.assertIn("destination", resolve("open " + path, load_pages=pages), path)
 
+    def test_only_the_public_student_help_page_is_routable_for_recovery(self):
+        for command in ("open student account help", "विद्यार्थी खाता सहायता खोल्नुहोस्"):
+            self.assertEqual(resolve(command, load_pages=pages)["destination"], "/student/account")
+        for path in ("/student/account#reset=sample", "/student/account#verify=sample",
+                     "/student/account?token=sample", "/student/account#help", "/student/account/help",
+                     "/student/profile", "/student/articles", "/student/articles/new"):
+            with self.subTest(path=path):
+                self.assertFalse(public_path(path))
+                self.assertNotIn("destination", resolve("open " + path, load_pages=pages))
+                self.assertNotIn("destination", resolve("open it", [path], load_pages=pages))
+
     def test_department_directory_commands(self):
         for command in ("Open Department", "Open the department page.", "Open Academic Departments",
                         "Open Department\\", "Open Department\\\n\\", "विभाग खोल"):

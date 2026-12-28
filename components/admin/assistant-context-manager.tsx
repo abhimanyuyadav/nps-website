@@ -1,5 +1,6 @@
 "use client";
 import { useWorkflowMutation } from "./use-workflow-mutation";
+import { isAssistantCitation } from "@/lib/security/assistant-links";
 
 import { useQuery } from "convex/react";
 import {
@@ -76,15 +77,8 @@ export function validateAssistantContext(draft: ContextDraft): string | null {
     return "Priority must be a whole number from 0 to 100.";
   }
   const path = draft.publicPath?.trim();
-  if (
-    path &&
-    (path.length > 500 ||
-      !path.startsWith("/") ||
-      path.startsWith("//") ||
-      path.includes("\\") ||
-      /[\u0000-\u001F\u007F\s]/.test(path))
-  ) {
-    return "Enter a school page link starting with one /, like /admissions.";
+  if (path && !isAssistantCitation(path)) {
+    return "Choose a public school page, like /admissions.";
   }
   return null;
 }
@@ -356,7 +350,7 @@ export function AssistantContextManager({ contextLimit = 200 }: { contextLimit?:
                           ))}
                         </div>
                         <p className="mt-3 text-xs text-slate-500">
-                          {context.publicPath ? (
+                          {isAssistantCitation(context.publicPath) ? (
                             <a
                               href={context.publicPath}
                               aria-label={`${context.publicPath} (opens in a new tab)`}

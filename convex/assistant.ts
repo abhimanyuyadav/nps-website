@@ -1,6 +1,7 @@
 "use node";
 
 import { canonicalPublicHref } from "../lib/content/canonical-public-href";
+import { isAssistantCitation } from "../lib/security/assistant-links";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { Agent } from "@convex-dev/agent";
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -127,7 +128,7 @@ function flattenSources(
     ...assistantContexts.map((item) => ({
       type: "assistant_context",
       title: item.title,
-      href: item.publicPath ? canonicalPublicHref(item.publicPath) : undefined,
+      href: isAssistantCitation(item.publicPath) ? canonicalPublicHref(item.publicPath) : undefined,
       excerpt: item.content.slice(0, 240),
       text: `${item.title} ${item.category} ${item.keywords.join(" ")} ${item.content}`,
       priority: item.priority,

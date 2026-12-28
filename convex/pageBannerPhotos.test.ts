@@ -57,9 +57,34 @@ it("publishes and removes an approved banner on just the selected page", async (
   await staff.mutation(save, { path, storageId });
   expect(await t.query(read, { path })).toBeTruthy();
   expect(await t.query(read, { path: "/news/other" })).toBeNull();
+  const replacement = await t.run(async (ctx) => {
+    const id = await ctx.storage.store(new Blob(["second"], { type: "image/webp" }));
+    await ctx.db.insert("mediaAssets", {
+      storageId: id,
+      fileName: "second.webp",
+      mimeType: "image/webp",
+      size: 6,
+      status: "ready",
+      uploadedBy: actor,
+      createdAt: 2,
+      updatedAt: 2,
+    });
+    return id;
+  });
+  await staff.mutation(save, { path, storageId: replacement });
+  expect(await t.query(read, { path })).toBe(await t.run((ctx) => ctx.storage.getUrl(replacement)));
+  await expect(t.mutation(save, { path, storageId: null })).rejects.toThrow();
   await staff.mutation(save, { path, storageId: null });
   expect(await t.query(read, { path })).toBeNull();
+  expect(await t.query(read, { path: side })).toBeTruthy();
+  expect(await t.run((ctx) => ctx.storage.getUrl(replacement))).toBeTruthy();
   expect(await t.run((ctx) => ctx.storage.getUrl(storageId))).toBeTruthy();
+  const log = await t.run((ctx) => ctx.db.query("auditLogs").take(20));
+  expect(log.filter((row) => row.entityId === path && row.actorId === actor).map((row) => row.action)).toEqual([
+    "page.banner_published",
+    "page.banner_published",
+    "page.banner_removed",
+  ]);
 });
 it("keeps chosen photos and omits the old building even from saved cover URLs", () => {
   expect(withoutBuilding("/media/campus-hero.png")).toBeUndefined();

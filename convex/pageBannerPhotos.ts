@@ -48,9 +48,9 @@ export const publish = mutation({
     if (storageId) {
       if (!(await photoUrl(ctx, storageId)))
         throw new ConvexError("Choose an available image from the school media library.");
-      if (row) await ctx.db.patch(row._id, { storageId });
+      if (row) await ctx.db.patch("pageBannerPhotos", row._id, { storageId });
       else await ctx.db.insert("pageBannerPhotos", { path, storageId });
-    } else if (row) await ctx.db.delete(row._id);
+    } else if (row) await ctx.db.delete("pageBannerPhotos", row._id);
     else return;
     await writeAudit(ctx, actor, {
       action: storageId ? "page.banner_published" : "page.banner_removed",

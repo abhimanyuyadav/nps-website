@@ -9,7 +9,8 @@ import {
   normalizeAssistantServiceSecret,
 } from "@/convex/lib/assistantSignature";
 import { isConfiguredSecret } from "@/lib/security/configuration";
-import { requestFingerprint, requestNetworkKey, safeSameOriginPath } from "@/lib/server/request-security";
+import { assistantSources } from "@/lib/security/assistant-links";
+import { requestFingerprint, requestNetworkKey } from "@/lib/server/request-security";
 
 export const runtime = "nodejs";
 export const maxDuration = 90;
@@ -109,9 +110,7 @@ export async function POST(request: NextRequest) {
         ? { error: result.answer }
         : {
             answer: result.answer,
-            sources: result.sources
-              .map((source) => ({ ...source, href: safeSameOriginPath(source.href) }))
-              .filter((source): source is { title: string; href: string } => Boolean(source.href)),
+            sources: assistantSources(result.sources),
             remaining: result.remaining,
           },
       {

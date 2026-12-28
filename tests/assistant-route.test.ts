@@ -28,6 +28,34 @@ it("routes AI and new form submissions to the workflow deployment while keeping 
   expect(process.env.NEXT_PUBLIC_CONVEX_URL).toBe("https://school-test.convex.cloud");
 });
 
+it("returns only public citations, retaining school search filters and section links", async () => {
+  const valid = [
+    { title: "FAQ", href: "/admissions/faq?q=school%20fees&category=fees" },
+    { title: "Library", href: "/facilities#library" },
+    { title: "Student help", href: "/student/account" },
+  ];
+  backend.fetchAction.mockResolvedValueOnce({
+    answer: "School information.",
+    sources: [
+      ...valid,
+      null,
+      { title: "Private", href: "/admin/users" },
+      { title: "Restricted", href: "/student/profile" },
+      { title: "Confirmation", href: "/newsletter/confirm?token=sample" },
+      { title: "Unknown filter", href: "/notices?q=test&token=sample" },
+      { title: "External", href: "//example.org" },
+    ],
+  });
+  const response = await POST(
+    new NextRequest("https://school.test/api/assistant", {
+      method: "POST",
+      body: JSON.stringify({ message: "How do I apply?" }),
+    }),
+  );
+  expect(response.status).toBe(200);
+  expect((await response.json()).sources).toEqual(valid);
+});
+
 describe("session cookie recovery", () => {
   it("reports the backend unavailable fallback as retryable and still establishes the session", async () => {
     backend.fetchAction.mockResolvedValueOnce({

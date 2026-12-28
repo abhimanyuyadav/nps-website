@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { VoiceCommand } from "./voice-command";
 import { useRouter } from "next/navigation";
+import { assistantSources, isAssistantDestination } from "@/lib/security/assistant-links";
 import { FormEvent, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import {
   Bot,
@@ -141,25 +142,25 @@ export function AssistantPanel({
         };
         if (controller.signal.aborted) throw new Error("The request was interrupted.");
         if (result.answer) {
+          if (
+            result.destination !== undefined &&
+            (!isAssistantDestination(result.destination) ||
+              new URL(result.destination, window.location.origin).origin !== window.location.origin)
+          ) {
+            throw new Error("That destination is unavailable.");
+          }
           setMessages((current) => [
             ...current,
             {
               role: "assistant",
               content: result.answer!,
-              sources: result.sources,
+              sources: assistantSources(result.sources),
               choosing: result.choosing,
             },
           ]);
           if (result.destination) {
-            const path = result.destination;
-            if (
-              !/^\/(?:[\p{L}\p{M}\w-]+(?:\/[\p{L}\p{M}\w-]+)*)?(?:#[\p{L}\p{M}\w-]+)?$/u.test(path) ||
-              new URL(path, window.location.origin).origin !== window.location.origin
-            ) {
-              throw new Error("That destination is unavailable.");
-            }
             onClose?.();
-            router.push(path);
+            router.push(result.destination);
           }
           return;
         }
@@ -183,7 +184,7 @@ export function AssistantPanel({
       }
       setMessages((current) => [
         ...current,
-        { role: "assistant", content: payload.answer!, sources: payload.sources ?? [] },
+        { role: "assistant", content: payload.answer!, sources: assistantSources(payload.sources) },
       ]);
     } catch (requestError) {
       if (controller.signal.reason === "unmounted") return;

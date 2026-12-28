@@ -37,6 +37,7 @@ class AdminNavigationTests(unittest.TestCase):
             "होमपेजको मुख्य फोटो खोल्नुहोस्।": ["home-cards-hero"],
             "गृहपृष्ठको फोटो खोल्नुहोस्।": ["home-cards-hero"],
             "विभागको पृष्ठभूमि फोटो खोल्नुहोस्।": ["department-photo"],
+            "पृष्ठको पृष्ठभूमि फोटो खोल्नुहोस्।": ["page-background-photos"],
             "विद्यालय जीवनको तस्बिर खोल्नुहोस्।": ["campus-life-photo"],
             "open the tools menu": ["media", "ai", "jobs"],
             "उपकरणहरू खोल्नुहोस्।": ["media", "ai", "jobs"],

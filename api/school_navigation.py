@@ -46,6 +46,7 @@ ROUTES = {
     "/accessibility": "Accessibility",
     "/student/login": "Student login|student sign in",
     "/student/register": "Student registration|student register",
+    "/student/account": "Student account help|student password help|forgot student password|विद्यार्थी खाता सहायता",
 }
 DIRECTORY = {"all pages", "pages", "all routes", "routes", "site map", "sitemap"}
 REFERENCES = {"it", "this", "that", "this one", "that one", "यो", "त्यो"}
@@ -57,7 +58,7 @@ PRIVATE = re.compile(r"^/(?:admin|api|sign-in|login|forgot-password|student|news
 
 def public_path(path):
     return isinstance(path, str) and PATH.fullmatch(path) and (
-        path in ("/student/login", "/student/register") or not PRIVATE.search(path)
+        path in ("/student/login", "/student/register", "/student/account") or not PRIVATE.search(path)
     )
 
 
@@ -89,7 +90,8 @@ def resolve(message, references=(), choosing=False, load_pages=published_pages):
     if target.startswith("/academics/departments/"):
         target = target.replace("/academics/departments/", "/departments/", 1)
     key = words(target)
-    if re.search(r"[:\\%?@]|\.\.|//|[\x00-\x1f]", target):
+    # Check literal paths before converting separators to spaces for spoken aliases.
+    if (target.startswith("/") and not public_path(target)) or re.search(r"[:\\%?@]|\.\.|//|[\x00-\x1f]", target):
         return {"answer": "I can open public pages on the school website."}
 
     aliases = {href: names.split("|") for href, names in ROUTES.items()}

@@ -33,6 +33,7 @@ vi.mock("@/components/site/use-modal-focus", () => ({ useModalFocus: vi.fn() }))
 
 describe("public assistant UI", () => {
   beforeEach(() => {
+    navigation.push.mockClear();
     navigation.pathname = "/";
     Element.prototype.scrollIntoView = vi.fn();
     window.matchMedia = vi.fn().mockReturnValue({ matches: false });
@@ -275,6 +276,40 @@ describe("public assistant UI", () => {
     await waitFor(() => expect(navigation.push).toHaveBeenCalledWith("/campus-life/gallery"));
     expect(onClose).toHaveBeenCalledOnce();
     expect(fetchMock.mock.calls[0][0]).toBe("/api/school_navigation");
+  });
+
+  it.each(["/admin/users", "/student/profile", "/student/account#reset=sample", "//example.org"])(
+    "does not open a nonpublic destination %s",
+    async (destination) => {
+      const onClose = vi.fn();
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ answer: "Opening.", destination })));
+      render(<AssistantPanel onClose={onClose} />);
+      fireEvent.click(screen.getByRole("button", { name: "Open the gallery" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("That destination is unavailable.");
+      expect(navigation.push).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
+      expect(screen.queryByText("Opening.")).toBeNull();
+    },
+  );
+
+  it("filters the directory before rendering navigation choices", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        Response.json({
+          answer: "Choose a page.",
+          choosing: true,
+          sources: [
+            { title: "Help", href: "/student/account" },
+            { title: "Staff only", href: "/admin/users" },
+          ],
+        }),
+      ),
+    );
+    render(<AssistantPanel />);
+    fireEvent.click(screen.getByRole("button", { name: "List all pages" }));
+    expect(await screen.findByRole("link", { name: /Help/ })).toHaveAttribute("href", "/student/account");
+    expect(screen.queryByText("Staff only")).toBeNull();
   });
 
   it("closes the floating experience when a cited source is opened", async () => {

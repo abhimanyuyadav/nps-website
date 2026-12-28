@@ -5,6 +5,7 @@ import { requireRole } from "./lib/auth";
 import { writeAudit } from "./lib/audit";
 import { plainText, singleLineText } from "./lib/input";
 import { isConfiguredSecret } from "./lib/secrets";
+import { isAssistantCitation } from "../lib/security/assistant-links";
 
 const CONTEXT_LIMIT = 100;
 const MAX_KEYWORDS = 20;
@@ -52,16 +53,10 @@ function cleanKeywords(values: string[]): string[] {
 function cleanPublicPath(value?: string): string | undefined {
   if (value === undefined || value.trim() === "") return undefined;
   const path = value.trim();
-  if (
-    path.length > 500 ||
-    !path.startsWith("/") ||
-    path.startsWith("//") ||
-    path.includes("\\") ||
-    /[\u0000-\u001F\u007F\s]/.test(path)
-  ) {
+  if (!isAssistantCitation(path)) {
     throw new ConvexError({
       code: "INVALID_INPUT",
-      message: "Public path must be a same-origin route beginning with a single slash.",
+      message: "Choose a public school page, like /admissions.",
     });
   }
   return path;
